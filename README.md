@@ -42,7 +42,7 @@ The two versions use different packages, API hosts and credentials. Keep each pr
 ## Documentation
 
 - [Photon 2.0 documentation](https://photon.codes/docs/beta/photon)
-- [Documentation index for agents](https://photon.codes/docs/llms.txt)
+- [Documentation index for agents](https://photon.codes/docs/beta/llms.txt)
 
 ## License
 
