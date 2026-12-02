@@ -8,7 +8,7 @@ Part of the Photon 2.0 skill. The overview of every channel, with costs, is in [
 - Photon connects the phone network to the user's voice agent over SIP; the provider runs the
   conversation. Audio doesn't go through the messaging API. US/Canada minutes are billed per use beyond the
   plan's allowance; international minutes are always billed
-  ([Billing](https://photon.codes/docs/beta/billing.md)).
+  ([Billing](https://photon.codes/docs/beta/plans-and-billing/billing.md)).
 - Eligible numbers: a Photon SMS number or a dedicated iMessage or WhatsApp number. Shared lines can't
   take calls.
 - Routing uses Voice profiles: a project default plus optional additional profiles. Before editing any

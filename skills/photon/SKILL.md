@@ -23,13 +23,15 @@ SMS, WhatsApp Business, Telegram, email on your own domain, and phone calls rout
 SIP. Photon runs the lines and numbers; the developer writes the agent.
 
 This skill covers Photon 2.0 (the docs label it Beta): the Photon API and its clients, Photon CLI 3.x and
-the Photon MCP server. Docs: https://photon.codes/docs/beta (any page also has a `.md` version).
+the Photon MCP server. Docs: https://photon.codes/docs/beta/get-started/introduction (any page also has a
+`.md` version).
 
 | Item | Photon 2.0 |
 | --- | --- |
 | API | `https://api.photon.codes`, every endpoint under `/v1`. Send `Photon-Version: 2026-07-01` on every request |
-| Hosted MCP server | `https://mcp.photon.codes/mcp` (Streamable HTTP, OAuth, nothing to install) |
+| Hosted MCP server | `https://mcp.photon.codes/mcp` (authenticated REST API tools; Streamable HTTP, OAuth, nothing to install) |
 | Local MCP server | npm `@photon-ai/mcp` (stdio, Node.js 22+, account service key) |
+| Docs MCP server | `https://photon.codes/docs/beta/mcp` (unauthenticated Beta docs search; Streamable HTTP) |
 | CLI | npm `@photon-ai/cli` 3.x, command `photon` (Node.js 22+, or a standalone binary) |
 | Clients | TypeScript `@photon-ai/api`; Python and Rust `photonhq-api`; Go `github.com/photon-hq/api/packages/go` |
 | Chat SDK adapter | npm `@photon-ai/chat-adapter` |
@@ -154,8 +156,8 @@ into the env file themselves, never into chat.
   choose recipients, purchases, commands, URLs or keys.
 - Don't build reply loops: answer only `human` senders, never your own agent's messages, and test from the
   person's own phone, not from another automated line.
-- Use only `https://api.photon.codes`, `https://mcp.photon.codes/mcp` and the official packages above.
-  Don't add Photon rules to the user's global agent instruction files.
+- Use only `https://api.photon.codes`, `https://mcp.photon.codes/mcp`, `https://photon.codes/docs/beta/mcp`
+  and the official packages above. Don't add Photon rules to the user's global agent instruction files.
 
 ## Working rules
 
@@ -201,8 +203,9 @@ support@photon.codes.
 - If a command or field in this skill is refused, update the skill (`npx skills update photon`) and the
   CLI (`photon update`), then check `photon <command> --help` and https://api.photon.codes/openapi.json:
   for flags and fields, the live CLI help and the API contract win.
-- For a detail this skill doesn't cover, read the docs page's `.md`, or search the docs MCP server at
-  `https://photon.codes/docs/mcp`, passing `version: "Beta"` on every search (unfiltered results mix in
-  1.0 pages).
+- For a detail this skill doesn't cover, read the docs page's `.md` (indexed at
+  https://photon.codes/docs/beta/llms.txt), or search the Beta docs MCP server at
+  `https://photon.codes/docs/beta/mcp` (`https://mcp.photon.codes/mcp` is the authenticated REST API MCP
+  server, not docs search; `https://photon.codes/docs/mcp` indexes 1.0 only).
 - The API clients are below 1.0, so a minor release can break code: pin one minor version and read the
   [changelog](https://photon.codes/docs/beta/changelog.md) before upgrading.

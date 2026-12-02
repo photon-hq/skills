@@ -2,9 +2,9 @@
 
 What each channel on Photon 2.0 needs and what it refuses. Check the user's plan, the channel's
 compliance rules and the cost before connecting anything, and ask before any purchase, assignment or
-send. Docs: [Get started](https://photon.codes/docs/beta/index.md),
+send. Docs: [Get started](https://photon.codes/docs/beta/get-started/introduction.md),
 [Messaging](https://photon.codes/docs/beta/messaging/index.md),
-[Plans](https://photon.codes/docs/beta/plans-and-billing.md).
+[Plans](https://photon.codes/docs/beta/plans-and-billing/plans.md).
 
 | Channel | Status on 2.0 | Needs | Details |
 | --- | --- | --- | --- |
@@ -26,10 +26,10 @@ working on.
 
 Look the price up and say it before asking for a yes. Sources, all read-only:
 
-- Plans and included usage: [Plans](https://photon.codes/docs/beta/plans-and-billing.md). Free has no base
+- Plans and included usage: [Plans](https://photon.codes/docs/beta/plans-and-billing/plans.md). Free has no base
   fee and 25 shared iMessage assignments per project; Pro is $25 a month with 100; Business has a $250
   monthly minimum and uses dedicated lines.
-- Resources: [Billing](https://photon.codes/docs/beta/billing.md). A dedicated iMessage line is $250 per
+- Resources: [Billing](https://photon.codes/docs/beta/plans-and-billing/billing.md). A dedicated iMessage line is $250 per
   line per month (Business, up to 50 per project); a US local number $2 a month; a 10DLC campaign $15 a
   month from activation plus $20 per registration submission, resubmissions included and non-refundable.
 - Per-message usage: SMS, MMS, US/Canada voice and email are billed per use beyond the plan's allowance.

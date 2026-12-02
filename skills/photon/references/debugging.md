@@ -59,7 +59,7 @@ A refused connection arrives as `connect_error` with no status or code. Don't re
    status, `code` and `requestId`. `401`: Photon refused the key itself (missing, expired, revoked).
    `403`: the key is valid but not allowed here (another project, missing permission).
 4. The client uses Socket.IO with the websocket transport and the project's events path, and subscribes
-   inside the `connect` handler. `delivery_error` codes: [Errors](https://photon.codes/docs/beta/websocket/errors.md).
+   inside the `connect` handler. `delivery_error` codes: [Errors](https://photon.codes/docs/beta/api-reference/websocket/errors.md).
 
 ## The reply is accepted but not delivered
 
@@ -96,4 +96,4 @@ first, direct conversations only, no groups): they decide what the agent can do 
 | `INVALID_API_VERSION` | 400 | Missing or wrong `Photon-Version` | Send `2026-07-01` |
 | `INSUFFICIENT_SCOPE` | 403 | An OAuth token lacks the scope | Request the scope in the sign-in |
 
-All codes: [Problem catalog](https://photon.codes/docs/beta/problems/catalog.md).
+All codes: [Problem catalog](https://photon.codes/docs/beta/api-reference/problems/catalog.md).

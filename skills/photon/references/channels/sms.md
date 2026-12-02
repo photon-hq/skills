@@ -2,7 +2,7 @@
 
 Part of the Photon 2.0 skill. The overview of every channel, with costs, is in [channels.md](../channels.md).
 
-[SMS](https://photon.codes/docs/beta/messaging/sms.md), [SMS best practices](https://photon.codes/docs/beta/best-practices/sms.md),
+[SMS](https://photon.codes/docs/beta/messaging/sms.md), [SMS best practices](https://photon.codes/docs/beta/messaging/sms/best-practices.md),
 [Fix a rejected 10DLC campaign](https://photon.codes/docs/beta/messaging/sms/10dlc.md)
 
 ## Numbers
@@ -42,7 +42,7 @@ Rules for an agent:
 - **Never invent business details.** The legal name, EIN, address, website, use cases, opt-in flow and
   sample messages come from the user. Ask for each; don't fill gaps with plausible values.
 - **Registration costs money.** Show the fees first (`getTenDlcCampaignFees`, or the
-  [Billing](https://photon.codes/docs/beta/billing.md) page): a non-refundable fee per submission, charged
+  [Billing](https://photon.codes/docs/beta/plans-and-billing/billing.md) page): a non-refundable fee per submission, charged
   again on every resubmission, and a monthly fee once carriers approve. Get a yes before creating or
   resubmitting a campaign.
 - **Brand.** A business brand uses the legal company name and EIN exactly as on the IRS EIN confirmation

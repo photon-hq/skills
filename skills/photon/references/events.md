@@ -142,11 +142,11 @@ export async function POST(request: Request): Promise<Response> {
 
 ## WebSocket stream (Socket.IO)
 
-[Connect](https://photon.codes/docs/beta/websocket/connect.md),
-[Start a session](https://photon.codes/docs/beta/websocket/session.md),
-[Cursors](https://photon.codes/docs/beta/websocket/cursors.md),
-[Errors](https://photon.codes/docs/beta/websocket/errors.md),
-[Client examples](https://photon.codes/docs/beta/websocket/example.md) (Node.js, Python, Go, Rust, Java, .NET)
+[Connect](https://photon.codes/docs/beta/api-reference/websocket/connect.md),
+[Start a session](https://photon.codes/docs/beta/api-reference/websocket/session.md),
+[Cursors](https://photon.codes/docs/beta/api-reference/websocket/cursors.md),
+[Errors](https://photon.codes/docs/beta/api-reference/websocket/errors.md),
+[Client examples](https://photon.codes/docs/beta/api-reference/websocket/example.md) (Node.js, Python, Go, Rust, Java, .NET)
 
 - It is Socket.IO, not raw WebSocket: use `socket.io-client` (docs test 4.8.3) or another Socket.IO client
   that supports Engine.IO v4, websocket-only transport, a custom path and an `Authorization` handshake
@@ -221,7 +221,7 @@ Rules:
   be idempotent.
 - Until the first event is handled and its cursor saved, there is no checkpoint: starting with `0`
   delivers only new events, and anything sent before the first acknowledgement is never delivered over
-  the stream ([Client examples](https://photon.codes/docs/beta/websocket/example.md#checkpointed-examples)).
+  the stream ([Client examples](https://photon.codes/docs/beta/api-reference/websocket/example.md#checkpointed-examples)).
   A failure, disconnect or full queue in that window reconnects with `0` and starts live again, so the
   events in flight are not replayed: log it and read them with `listMessages`.
 - Replay is kept for 7 days. After a longer gap older events are gone and nothing signals it: if the saved
@@ -231,7 +231,7 @@ Rules:
   `connect_error` with no status or code (a bad key and a key for another project look the same): find the
   cause with [debugging.md](debugging.md#the-event-stream-doesnt-connect) instead of retrying in a loop.
 - When `metadata.replyExpected` is true, `reply` submits the synchronous HTTP response for that event
-  ([Replies](https://photon.codes/docs/beta/websocket/replies.md)). It is not how an agent sends a message.
+  ([Replies](https://photon.codes/docs/beta/api-reference/websocket/replies.md)). It is not how an agent sends a message.
 
 Fatal errors close the connection: `protocol_violation` and `frame_too_large` need a code fix;
 `subscribe_timeout`, `slow_consumer`, `capacity`, `server_draining`, `upstream_unavailable` and `internal`

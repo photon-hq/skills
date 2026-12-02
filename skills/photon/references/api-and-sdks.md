@@ -351,8 +351,8 @@ do {
 ## Errors
 
 [Errors](https://photon.codes/docs/beta/api-client/errors.md),
-[Handling errors](https://photon.codes/docs/beta/problems/handling-errors.md),
-[Problem catalog](https://photon.codes/docs/beta/problems/catalog.md)
+[Handling errors](https://photon.codes/docs/beta/api-reference/problems/handling-errors.md),
+[Problem catalog](https://photon.codes/docs/beta/api-reference/problems/catalog.md)
 
 - API errors are RFC 9457 problem documents (`application/problem+json`) with `type`, `code`, `title`,
   `status`, and usually `detail` and `requestId`. Match on `code` or `type`; never on `title` or `detail`.
