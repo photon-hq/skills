@@ -162,9 +162,10 @@ old one.
 
 [Webhooks](https://photon.codes/docs/beta/cli/projects/webhooks.md)
 
+Use the [public event catalog](events.md#event-catalog) to find event types and their schemas.
+
 ```sh
 photon project webhook api-version list --project <pho_prj_...> --json     # "selectable": true
-photon project webhook event-type list --api-version 2026-07-01 --project <pho_prj_...> --json
 photon project webhook list|view <pho_whd_...> --project <pho_prj_...> --json
 photon project webhook create --name <name> --url https://... --api-version 2026-07-01 \
   --event message.received [--status disabled] [--idempotency-key <key>] --project <pho_prj_...> --json   # secret once
