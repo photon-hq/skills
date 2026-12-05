@@ -1,13 +1,14 @@
 # Photon API and clients
 
 REST over JSON at `https://api.photon.codes`, every endpoint under `/v1`. The clients are generated from
-the public OpenAPI contract (https://api.photon.codes/openapi.json) and live in
+the dated public OpenAPI contract (`https://api.photon.codes/openapi.json?version=2026-07-01`) and live in
 https://github.com/photon-hq/api. Docs: [API reference](https://photon.codes/docs/beta/api-reference/index.md),
 [API clients](https://photon.codes/docs/beta/api-client/index.md).
 
-The TypeScript samples here type-check in strict mode against `@photon-ai/api` 0.8.0; the Python and Rust
-samples follow the 0.8.0 clients. Use only methods and fields shown in the docs or in each client's types;
-every endpoint page under `api-client/sdk/` shows the call in TypeScript, Python, Rust and Go.
+The TypeScript, Python, Rust and Go clients (`0.9.0+`) ship pinned to an exact **API version**
+(`2026-07-01`) and send `Photon-Version: 2026-07-01` on every request by default. Use only methods and
+fields shown in the docs or in each client's types; every endpoint page under `api-client/sdk/` shows the
+call in TypeScript, Python, Rust and Go.
 
 ## Contents
 
@@ -43,17 +44,24 @@ older version; read the [changelog](https://photon.codes/docs/beta/changelog.md)
 ## Credentials and the version header
 
 [Credentials](https://photon.codes/docs/beta/api-client/credentials.md),
-[API contract versioning](https://photon.codes/docs/beta/api-client/api-versioning.md)
+[API versioning](https://photon.codes/docs/beta/api-reference/versioning.md),
+[Client versioning](https://photon.codes/docs/beta/api-client/versioning.md)
 
 - Every credential goes in `Authorization: Bearer <credential>`. Use the narrowest one: a project API key
   (`pho_sk_...`) works only under `/v1/projects/{projectId}` for its own project; organization and account
   endpoints (such as listing projects) need an account service key (`pho_ask_...`), a service identity
   credential, or an OAuth token.
-- Send `Photon-Version: 2026-07-01` on every request. The clients don't send it by default, so set it as a
-  client-wide header. A request without it can fail with `400 INVALID_API_VERSION`.
+- Pin one exact **API version** (`YYYY-MM-DD`, currently `2026-07-01`) on every request via the
+  `Photon-Version` header. Generated SDKs (`0.9.0+`) send their built-in API version by default and accept
+  an explicit client-wide or per-request `Photon-Version` override; raw HTTP callers must set
+  `Photon-Version` on every request. Never send `latest`, dynamic dates, duplicate `Photon-Version` headers,
+  or the legacy `X-Photon-Version` header. Check the echoed `Photon-Version` response header to confirm the
+  served contract; handle `400 INVALID_API_VERSION` and `410 RETIRED_API_VERSION` by reading
+  `supportedVersions` in the problem body.
 - Rust checks each operation's accepted credentials before sending. Register the key under its scheme
   name: `"projectApiKey"`, `"accountServiceKey"`, `"serviceIdentityBearer"` or `"oauth2"`. A header set by
-  hand doesn't count. Send `Photon-Version` with a `reqwest` `HeaderMap` passed to
+  hand doesn't count. SDK-created Rust clients send the build API version by default; if you supply your own
+  `reqwest::Client`, pass `Photon-Version` explicitly on that client or via
   `PhotonClientBuilder::static_headers`.
 - The clients don't run OAuth flows. For a token that refreshes, pass a function as `headers` (TypeScript,
   Python) or a `Credential::Provider` (Rust).
