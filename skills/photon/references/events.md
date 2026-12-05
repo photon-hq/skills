@@ -36,15 +36,20 @@ Use the public catalog to find event types you can subscribe to and read their p
 Neither request needs credentials or a project ID.
 
 ```sh
-curl --fail 'https://api.photon.codes/v1/event-types?apiVersion=2026-07-01'
-curl --fail 'https://api.photon.codes/v1/event-types/message.received/schema?apiVersion=2026-07-01'
+curl --fail -H 'Photon-Version: 2026-07-01' \
+  'https://api.photon.codes/v1/event-types?apiVersion=2026-07-01'
+curl --fail -H 'Photon-Version: 2026-07-01' \
+  'https://api.photon.codes/v1/event-types/message.received/schema?apiVersion=2026-07-01'
 ```
+
+The `Photon-Version` header selects the HTTP API version, and `apiVersion` selects the events' API
+version; an API version is a date such as `2026-07-01`.
 
 The list returns `{ apiVersion, eventTypes: [{ type, description, audience }] }`.
 Use an entry's `type` in the schema path. The schema response is the reader JSON Schema itself.
 An unknown type returns `404 EVENT_TYPE_NOT_FOUND`.
 
-If you omit `apiVersion`, the catalog uses its default payload version. Pass the list's `apiVersion`
+If you omit `apiVersion`, the catalog uses its default API version. Pass the list's `apiVersion`
 to the schema request so both use the same version.
 
 ## Webhooks
@@ -60,7 +65,7 @@ from that store. The sample below follows this shape; keep it even for a small b
 
 Ask the user first: a destination is a change, and its `whsec_...` signing secret is returned once.
 
-1. Check the payload version is offered and has the event:
+1. Check the API version is offered and has the event:
    `photon project webhook api-version list --project <id> --json` (`2026-07-01` with
    `"selectable": true`), then check the [public event catalog](#event-catalog) for that version.
 2. Get the public HTTPS URL of the route from the user or the repository, and check the env file can
