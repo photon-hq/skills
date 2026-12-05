@@ -175,9 +175,12 @@ photon project webhook rotate-secret <pho_whd_...> [--overlap-seconds 86400] --y
 photon project webhook delete <pho_whd_...> --yes --project <pho_prj_...>
 ```
 
-`--all-events` subscribes to every event type. A destination's API version is fixed; to upgrade, run a
-second destination on the new version, verify it, then delete the old one. `edit --event` replaces the
-whole subscription.
+`--all-events` subscribes to every event type. A destination's **API version** (`--api-version`, exact
+`YYYY-MM-DD`, never `latest`) cannot change while the destination is `enabled`; to move an existing
+destination in place while keeping its ID and signing secret, disable it first (or pass `--status disabled`
+in the same edit), update `--api-version`, verify the receiver, and re-enable it (the destination receives
+no events while disabled). Alternatively, run a second destination on the new API version, verify it, then
+delete the old one. `edit --event` replaces the whole subscription.
 
 ### Other groups
 
@@ -261,7 +264,7 @@ known, and repeat a failed write with the same key and input.
 | `PHOTON_API_TOKEN` | A key every command uses instead of the stored sign-in |
 | `PHOTON_PROJECT_ID` | Project, below `--project` |
 | `PHOTON_ORGANIZATION_ID` | Organization, below `--org` |
-| `PHOTON_API_VERSION` | Overrides the `Photon-Version` the CLI sends (default `2026-07-01`) |
+| `PHOTON_API_VERSION` | Overrides the `Photon-Version` header the CLI sends (defaults to the bundled SDK's API version, currently `2026-07-01`) |
 | `PHOTON_NO_INPUT` | Same as `--no-input` |
 | `PHOTON_NO_UPDATE_NOTIFIER` | Turns off the daily update check |
 | `CI` | No questions, no spinner, no update check |

@@ -167,9 +167,7 @@ into the env file themselves, never into chat.
 - Add `--json` to every `photon` command and branch on `error.code`; follow `error.next`, and a step with
   `"person": true` goes to the user. Before using a flag that isn't in [cli.md](references/cli.md),
   confirm it with `photon <command> --help`.
-- In code: send `Photon-Version: 2026-07-01` (the clients don't add it), an idempotency key on every
-  write that takes one (one key per logical change, reused on retry, never client-wide), and treat `202`
-  as "accepted", not delivered.
+- Pin one **API version** (currently `2026-07-01`) across every Photon surface: raw HTTP (`Photon-Version: 2026-07-01`), generated SDKs (0.9.0+ send their build API version by default and accept an explicit override; never rely on an implicit server default or pass `latest`), the CLI (defaults to its bundled SDK API version, overridable via `PHOTON_API_VERSION`), every webhook destination (`apiVersion`), every WebSocket `subscribe` frame (`apiVersion`), and Apps. Also send an idempotency key on every write that takes one (one key per logical change, reused on retry, never client-wide), and treat `202` as "accepted", not delivered.
 - Reply with the incoming message's `space.id`, `receivedBy.id` and `id` as `spaceId`, `senderId` and
   `parentMessageId`, and the key `reply:<incoming message id>`.
 - **MCP writes are not safely retryable.** The MCP server makes a new idempotency key for every tool call,
@@ -187,7 +185,8 @@ into the env file themselves, never into chat.
 | `LEGACY_COMMAND`, `LEGACY_TOKEN` (exit 2) | A 1.0 command or 1.0 credential | Don't follow its `next` step here; see [migrate-from-1.md](references/migrate-from-1.md) |
 | `CONFIRMATION_REQUIRED` (exit 2) | Needs `--yes` | Ask the user; nothing changed |
 | HTTP `401` / `403` | Bad or expired key / wrong project, permission or scope | Check the key's project and permissions |
-| `400 INVALID_API_VERSION` | Missing or wrong `Photon-Version` | Send `2026-07-01` |
+| `400 INVALID_API_VERSION` | Missing, malformed, duplicate, alias (`latest`), or unsupported `Photon-Version` | Read `supportedVersions` in the error body, pin an exact `YYYY-MM-DD` API version (for example `2026-07-01`), and never send `X-Photon-Version` |
+| `410 RETIRED_API_VERSION` | Pinned API version has been retired | Stop retrying that version; read `supportedVersions`, migrate the code to a supported API version, and test before redeploying |
 | `400 IDEMPOTENCY_KEY_REQUIRED` | A write without a key | Add one key per logical change |
 | `402 ENTITLEMENT_REQUIRED` | Plan or payment card needed | Tell the user; don't buy a plan on your own |
 | `409 PROJECT_INITIALIZING` | New project still setting up | Wait `Retry-After`, then retry |
@@ -201,8 +200,10 @@ support@photon.codes.
 ## Keeping current
 
 - If a command or field in this skill is refused, update the skill (`npx skills update photon`) and the
-  CLI (`photon update`), then check `photon <command> --help` and https://api.photon.codes/openapi.json:
-  for flags and fields, the live CLI help and the API contract win.
+  CLI (`photon update`), then check `photon <command> --help` and
+  `https://api.photon.codes/openapi.json?version=2026-07-01` (always pass `?version=<YYYY-MM-DD>` to
+  inspect the exact API version you pin): for flags and fields, the live CLI help and the dated API
+  contract win.
 - For a detail this skill doesn't cover, read the docs page's `.md` (indexed at
   https://photon.codes/docs/beta/llms.txt), or search the Beta docs MCP server at
   `https://photon.codes/docs/beta/mcp` (`https://mcp.photon.codes/mcp` is the authenticated REST API MCP
