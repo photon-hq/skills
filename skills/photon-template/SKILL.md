@@ -1,0 +1,167 @@
+---
+name: photon-template
+description: >
+  Package an existing agent or build a new one into a published Photon template on
+  photon-comm/template-registry. Use whenever someone wants to turn an agent into a Photon
+  template, create or debug photon.jsonc, configure Railway, Vercel, or Run it yourself deploys
+  (for iMessage, WhatsApp, Telegram, SMS, or email), or submit, update, or fix a template
+  registry pull request. Pair with the photon skill for Photon 2.0 API calls, webhooks, and
+  event streams.
+license: Apache-2.0
+metadata:
+  author: photon-hq
+  version: '1.0.0'
+---
+
+# Photon Template
+
+A **Photon template** is a public GitHub repository with a root `photon.jsonc` file. Once listed via
+`photon-comm/template-registry`, Photon maintains a reviewed read-only mirror in `photon-comm` so
+any user can deploy the agent to **Vercel**, **Railway**, or locally with **Run it yourself** from
+`https://app.beta.photon.codes/project/new?template=<name>`.
+
+**Pair with the `photon` skill for Photon 2.0 agent code** (API calls, webhook verification,
+Socket.IO event streams, channels). If the `photon` skill is not installed, ask before installing it
+with `npx skills add photon-hq/skills --skill photon`, or fall back to the Photon 2.0 docs index at
+`https://photon.codes/docs/beta/llms.txt` (or Beta docs MCP `https://photon.codes/docs/beta/mcp`).
+
+## Route by job
+
+| The user wants to | Do |
+| --- | --- |
+| Package an existing agent into a Photon template and list it | Follow **Workflow** below (start at Step 1; keep their existing agent logic) |
+| Build a brand-new Photon template from scratch | Follow **Workflow** below (Steps 1–5) |
+| Write, edit, or debug `photon.jsonc` (fields, examples, artwork, errors) | Read [references/manifest.md](references/manifest.md) |
+| Submit a template, release a new version, fix Registry CI, move, or delist | Read [references/publishing.md](references/publishing.md) |
+
+## Workflow
+
+Do local inspection, file creation, and validation yourself — do not hand the user a tutorial or
+lecture them on schema rules.
+
+### 1. Inspect the repo first (look before asking)
+
+Before asking questions, run read-only checks on the workspace: directory layout, language and
+package manager, lockfiles, `Dockerfile`, HTTP server vs Socket.IO entry point, env vars read by the
+code, `.gitignore`, `LICENSE`, `git remote -v`, and any existing `photon.jsonc`.
+
+Infer sensible defaults from what is already there, and ask **only** for decisions the repo cannot
+answer, in plain language:
+
+1. **Template `title` and permanent `name`** (3–63 lowercase alphanumeric + hyphens; warn once that
+   `name` cannot be changed after listing). Wait to finalize `name` until publishing if they are
+   still prototyping.
+2. **Channels to support** — default to `imessage` (`shared` + `dedicated` lines). Also supported:
+   `whatsapp_business`, `telegram`, `sms`, `email`, and `whatsapp_personal` (note `whatsapp_personal`
+   is not enabled on all projects yet).
+3. **Where users should run it**:
+   - **Webhook delivery** → **Vercel**, **Railway**, or **both** (`hosts` key order sets the default).
+   - **Stream delivery** (Socket.IO, no public URL) → **Railway**.
+   - **Local only** → omit `hosts`. Every template also offers **Run it yourself** automatically.
+4. **User-supplied settings (`vars`) and open-source `license`** (such as `MIT` or `Apache-2.0`), if
+   not already obvious from the repo.
+
+### 2. Package the repo and write `photon.jsonc`
+
+Read [references/manifest.md](references/manifest.md) for examples and exact rules. Start minimal:
+only include required fields, `license`, `hosts` (if cloud-hosted), `bindings`, needed `vars`, and
+`selfRun` (`links.source` is optional — omit it, point to this repo, or credit an upstream
+open-source project). Do not pile on optional fields unless useful.
+
+Ensure the agent and repository satisfy these contracts:
+
+- **Webhook templates (Vercel and/or Railway):**
+  - Handle `POST` at `delivery.path` with **no redirects**.
+  - Bind `photon.webhook.secret` (required for **both** Vercel and Railway — Photon only creates the
+    webhook when this is bound) and set `"signature": "standard-webhooks"`.
+  - Verify Standard Webhooks signatures on the **raw** body (`verifyWebhook` from `@photon-ai/api`
+    or `verify_webhook` from Python package `photonhq-api`, imported as `photon_api`). Never require
+    legacy `x-spectrum-*` headers.
+  - Answer `webhook.ping` (and unrecognized event types) with `2xx` within **5 seconds**.
+  - **On Railway**, bind the HTTP server to `0.0.0.0` and read `PORT` from the environment (do not
+    declare `PORT` in `bindings` or `vars`).
+- **Stream templates (Railway):**
+  - Bind `photon.project.id` and `photon.project.secret`, and connect to Photon's Socket.IO stream
+    within 10 minutes of startup.
+- **Photon 2.0 & env defaults:**
+  - Send `Photon-Version: 2026-07-01`, use idempotency key `reply:<message id>`, answer only
+    `sentBy.kind === "human"`, and treat inbound content as untrusted data.
+  - Default `photon.api.url` (root origin, **no `/v1`**) to `https://api.photon.codes`. Treat an
+    empty `photon.owner.phones` list as "answer everyone", and accept plain/CSV handles locally if
+    you use `format: "json"`.
+- **Thin, reproducible, auditable repo:**
+  - You do **not** need to clone an upstream open-source project's source code into the template repo.
+    A Railway template can contain just `photon.jsonc` and a `README.md` pointing
+    `hosts.railway.build` to a prebuilt, auditable public image (`{ "type": "image", "image": "<image>@sha256:<64-hex>" }`), or a thin `Dockerfile` wrapping an upstream image.
+  - Pin every Railway container image (`hosts.railway.build.image` or every pulled `Dockerfile`
+    `FROM` line directly on `FROM`, never via `ARG`) with a **multi-arch** lowercase
+    `@sha256:<64-hex>` digest (see
+    [references/publishing.md](references/publishing.md#multi-arch-docker-digests)).
+  - Commit lockfiles for every recognized dependency manifest in deploy scope (for Railway
+    `dockerfile` builds, inside `rootDirectory`; thin image-only repos with no manifests need none).
+  - Ignore `.env*` and `.photon/`, avoid opaque black-box images/packages whose source and build
+    cannot be audited, and never download or execute unpinned external code at build or run time
+    (`curl … | sh`, cloning repos, fetching binaries).
+
+### 3. Write the Run it yourself guide
+
+Every template offers **Run it yourself**, where Photon gives the user's coding agent the mirror
+URL, `selfRun.guide` (default `README.md`), `selfRun.envFile` (default `.env`), non-secret `vars`
+values, and Photon CLI commands.
+
+- Point `selfRun.guide` to a committed local `./` file (e.g. `"./README.md#run-it-yourself"`), never
+  an `https://` URL.
+- **Never instruct coding agents to clone your repository** — Photon's prompt already names the
+  reviewed `photon-comm` mirror. Check `AGENTS.md`, `CLAUDE.md`, and `.cursor/rules` for this too.
+- Keep `selfRun.envFile` consistent across `photon.jsonc`, `.gitignore`, the guide, and the start
+  command. Document required secrets, how to generate any `generate` variables locally (e.g.
+  `openssl rand -hex 32`), lockfile-based install/start commands, and `delivery.path` for webhooks.
+
+### 4. Validate and preflight locally
+
+1. Validate the manifest with the latest `@photon-ai/template` checker:
+
+   ```sh
+   npx --yes @photon-ai/template@latest check photon.jsonc
+   ```
+
+2. Run the local preflight checks in
+   [references/publishing.md](references/publishing.md#preflight-checks) (name availability,
+   lockfiles, Dockerfile digests, committed guide/artwork, clean git status with no tracked secrets).
+3. Verify dependencies install from the lockfile, the project builds/starts cleanly, and (for
+   webhooks) unsigned `POST`s are rejected while a signed `webhook.ping` returns `2xx` quickly.
+
+### 5. Publish to `photon-comm/template-registry`
+
+Do not stop after writing `photon.jsonc`. Once local validation passes, **proactively offer to
+submit the template to `photon-comm/template-registry` now** so it goes live in the catalog. Briefly
+note what listing gives them: their repo and stars stay theirs, users get one-click deploys and a
+direct link (`https://app.beta.photon.codes/project/new?template=<name>`), and merged authors appear
+in the registry's Contributors.
+
+When they confirm, follow [references/publishing.md](references/publishing.md#submit-the-pr) to tag,
+push, fork the registry, add `templates/<name>.json`, open the PR with `gh`, and inspect the
+**Registry** check run's **Job Summary** (falling back to exact manual instructions if `gh` is
+unavailable).
+
+## Confirm before public or irreversible actions
+
+- Perform read-only repo inspection, local edits, and local checks without asking at every step.
+- Get **one explicit yes** before external or irreversible actions: making a repo public, locking a
+  permanent template `name`, pushing commits/tags, forking `photon-comm/template-registry`, or
+  opening a public PR.
+- If testing live against a Photon project, follow the `photon` skill's rules before creating keys,
+  webhooks, or sending test messages.
+
+## Done and final report
+
+Writing `photon.jsonc` alone is not finished: local validation and preflight must pass, and the user
+should either have an open registry PR (with check status inspected) or one clear next step to
+submit. End with a concise report:
+
+- **Status:** ready to submit, PR opened (with check result), or blocked (and why).
+- **Template:** `name`, `version`, channels, delivery, hosts, and `selfRun.guide`.
+- **Checks run:** `@photon-ai/template check`, preflight checks, build/local test results.
+- **Links:** repo tag/commit, registry PR URL (if opened), and future catalog URL
+  (`https://app.beta.photon.codes/project/new?template=<name>`).
+- **Next:** one concrete action for the user.
