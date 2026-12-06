@@ -27,23 +27,29 @@ Check both with `gh` (read-only):
 # 1. Check current and historical entries in photon-comm/template-registry
 gh api "repos/photon-comm/template-registry/commits?path=templates/<name>.json&per_page=1" --jq 'length'
 
-# 2. List public repos in photon-comm (check their root photon.jsonc if any look close)
-gh api --paginate "orgs/photon-comm/repos?type=public&per_page=100" --jq '.[].full_name'
+# 2. Print the "name" lines of every public photon-comm repo's root photon.jsonc
+#    (a repo's name can differ from its template's: openclaw-photon holds "openclaw")
+gh api --paginate "orgs/photon-comm/repos?type=public&per_page=100" --jq '.[].full_name' |
+  while read -r repo; do
+    gh api "repos/$repo/contents/photon.jsonc" -H "Accept: application/vnd.github.raw" 2>/dev/null |
+      grep -E '"name"[[:space:]]*:' | sed "s|^ *|$repo: |"
+  done
 ```
 
-A `0` from the first command and no matching `name` in any `photon-comm` repo's `photon.jsonc` means
+A `0` from the first command and no repository whose top-level `name` is yours in the second means
 the name is free. (Reusing a name previously listed for the **same** repository is allowed.)
 
 ## Multi-arch Docker digests
 
-For Railway templates, every container image — whether `hosts.railway.build.image` or every pulled
-`FROM` line in a `Dockerfile` — must be pinned with a **multi-arch manifest list** lowercase
+For Railway templates, every container image (`hosts.railway.build.image`, or every pulled `FROM`
+line in a `Dockerfile`) must be pinned with a **multi-arch manifest list** lowercase
 `@sha256:<64-hex>` digest (for `Dockerfile`, directly on `FROM`, never via `ARG`, which the check
 does not expand). `scratch` and earlier build stages don't need digests.
 
-> **Apple Silicon warning:** Never use `docker inspect` on a locally pulled image — on arm64 Macs
-> that gives a single-arch `linux/arm64` digest, which breaks Railway `linux/amd64` builds. Always
-> look up the top-level manifest list digest:
+> **Don't take digests from `docker inspect` or `docker images --digests`** on a locally pulled
+> image: depending on the Docker setup they can show a single-platform digest (on an Apple Silicon
+> Mac, `linux/arm64`), which breaks Railway's `linux/amd64` builds. Look up the top-level manifest
+> list digest from the registry:
 
 ```sh
 # Option 1: Docker Buildx (preferred when Docker is installed)
@@ -58,8 +64,8 @@ If neither tool is available, ask the user for the multi-arch digest or look it 
 
 ## Preflight checks
 
-Run these checks locally **before** tagging and opening a PR so the registry check passes on the
-first try:
+Run checks 1–5 locally **before** tagging, so the registry check passes on the first try. Check 6
+reads GitHub, so it runs after you push the tag (step 2 of [Submit the PR](#submit-the-pr)):
 
 1. **Manifest check:**
 
@@ -67,13 +73,25 @@ first try:
    npx --yes @photon-ai/template@latest check photon.jsonc
    ```
 
+   The registry checks with the version pinned in its
+   [`.github/check/package.json`](https://github.com/photon-comm/template-registry/blob/main/.github/check/package.json).
+   When `latest` is newer, check with that version too, since a field `latest` accepts can still
+   fail the registry check:
+
+   ```sh
+   PINNED=$(curl -fsSL https://raw.githubusercontent.com/photon-comm/template-registry/main/.github/check/package.json |
+     node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).dependencies["@photon-ai/template"]')
+   npx --yes "@photon-ai/template@$PINNED" check photon.jsonc
+   ```
+
    Confirm `kind` is not `"workspace"` and `license` is an open-source SPDX identifier (such as
-   `MIT` or `Apache-2.0`). `links.source` is optional (if set to a different repo such as an
+   `MIT` or `Apache-2.0`). `links.source` is optional (if set to a different repo, such as an
    upstream open-source project, confirm it is accurate and not misleading).
 
-2. **Committed local files:** Confirm `icon`, `cover`, and `selfRun.guide` (if set — must start with
-   `./`, never `https://`) exist and are tracked by git (`git ls-files`). Note that the standalone
-   CLI does not verify `selfRun.guide` file existence, but the registry check does.
+2. **Committed local files:** Confirm `icon`, `cover` (only once the pinned checker accepts it), and
+   `selfRun.guide` (if set; it must start with `./`, never `https://`) exist and are tracked by git
+   (`git ls-files`). The standalone CLI does not check that `selfRun.guide` exists, but the registry
+   check does.
 
 3. **Clean working tree & no leaked secrets:** Confirm `.env*` and `.photon/` are gitignored and not
    tracked (`git status`, `git ls-files '*.env*'`), and nothing secret is staged.
@@ -100,14 +118,15 @@ first try:
    | `mix.exs` | `mix.lock` |
 
 5. **Railway build check (if `hosts.railway` is set):**
-   - **`build.type: "image"`:** `build.image` ends with a multi-arch lowercase `@sha256:<64-hex>`
-     digest and comes from a public, auditable source/build.
+   - **`build.type: "image"`:** `build.image` is a whole valid lowercase image reference ending
+     with a multi-arch `@sha256:<64-hex>` digest (such as `ghcr.io/owner/name:tag@sha256:<64-hex>`)
+     and comes from a public, auditable source/build.
    - **`build.type: "dockerfile"` (default):** the Dockerfile exists at `path` inside
      `rootDirectory`, installs from the lockfile (`npm ci`, `pnpm install --frozen-lockfile`,
      `uv sync --frozen`), and every pulled `FROM` line ends with lowercase `@sha256:<64-hex>`
      directly on `FROM`.
 
-6. **Public repo & pushed tag check (same method `check.mjs` uses):**
+6. **Public repo & pushed tag check (after pushing the tag; same method `check.mjs` uses):**
 
    ```sh
    GIT_TERMINAL_PROMPT=0 git -c credential.helper= ls-remote \
@@ -125,7 +144,7 @@ commit on updates (including files marked `-diff` or `binary` in `.gitattributes
 - **Reproducible code from the commit alone:** Lockfile installs only; no build-time or runtime
   unpinned code downloads (`curl … | sh`, cloning your repo, fetching binaries).
 - **Thin templates & auditable images:** You do not need to clone an upstream project's source code
-  into your template repo — wrapping an auditable public upstream image or locked package is fine,
+  into your template repo. Wrapping an auditable public upstream image or locked package is fine,
   while opaque black-box images or packages whose source and build cannot be audited are rejected.
 - **Safe coding-agent instructions:** Reviewers inspect `README.md`, `selfRun.guide`, `AGENTS.md`,
   `CLAUDE.md`, and `.cursor/rules`. None may instruct cloning your repo directly (Photon points to
@@ -141,12 +160,15 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
 
 ### Automated flow (when `gh` is authenticated)
 
-1. **Tag and push in the template repo**, then resolve the underlying 40-character commit SHA:
+1. **Tag and push in the template repo**, then resolve the underlying 40-character commit SHA.
+   Name the tag after `version` in `photon.jsonc` (`1.0.0` → `v1.0.0`). A tag starts with a
+   letter or digit, has no `@` or `..`, and is at most 128 characters:
 
    ```sh
-   git tag v1.0.0
-   git push origin v1.0.0
-   COMMIT=$(git rev-parse 'v1.0.0^{commit}')
+   TAG=v1.0.0
+   git tag "$TAG"
+   git push origin "$TAG"
+   COMMIT=$(git rev-parse "$TAG^{commit}")
    ```
 
 2. **Verify public tag resolution** with the unauthenticated `git ls-remote` command above.
@@ -155,7 +177,14 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
    changes strictly inside `templates/`, plain JSON, no comments, exact 3 keys, one template per
    repository):
 
+   Shells often don't keep variables between steps, so set `TAG` and `COMMIT` again here and stop
+   if `COMMIT` isn't a full SHA. Write `repository` as `https://github.com/<owner>/<repo>`, with no
+   `.git` suffix or trailing slash.
+
    ```sh
+   TAG=v1.0.0
+   COMMIT=$(git -C <path-to-template-repo> rev-parse "$TAG^{commit}")
+   [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "No commit for $TAG"; exit 1; }
    TMP=$(mktemp -d)
    (cd "$TMP" && gh repo fork photon-comm/template-registry --clone)
    cd "$TMP/template-registry"
@@ -165,30 +194,33 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
    cat > "templates/<name>.json" <<EOF
    {
      "repository": "https://github.com/<owner>/<repo>",
-     "tag": "v1.0.0",
+     "tag": "${TAG}",
      "commit": "${COMMIT}"
    }
    EOF
    git add "templates/<name>.json"
-   git commit -m "feat(templates): add <name> v1.0.0"
+   git commit -m "feat(templates): add <name> ${TAG}"
    git push -u origin "add-<name>"
    OWNER=$(gh api user --jq .login)
    gh pr create --repo photon-comm/template-registry \
      --base main --head "${OWNER}:add-<name>" \
-     --title "feat(templates): add <name> v1.0.0" \
-     --body "Submits \`<name>\` (v1.0.0) from https://github.com/<owner>/<repo>."
+     --title "feat(templates): add <name> ${TAG}" \
+     --body "Submits \`<name>\` (${TAG}) from https://github.com/<owner>/<repo>."
    ```
 
 4. **Check the Registry check run:** The check writes results to the **GitHub Actions Job Summary**
-   and error annotations — it **does not comment on the PR**. Inspect it with:
+   and error annotations; it **does not comment on the PR**. Find its status and link with:
 
    ```sh
    gh pr checks <pr-number> --repo photon-comm/template-registry
    ```
 
+   Open the **Registry** link from that output to read the Job Summary, or print the run's log,
+   which repeats the summary: `gh run view <run-id> --repo photon-comm/template-registry --log`.
+
    If a check fails, read the failed run's logs/annotations (`gh run view <run-id> --repo photon-comm/template-registry --log-failed`),
    fix the issue in the template repo, push a new commit and tag, and update `tag` and `commit` in
-   the open PR (`version` can stay the same until merge).
+   the open PR (`version` can stay the same until merge). Ask the user before each new push.
 
 ### Manual fallback (when `gh` is unavailable)
 

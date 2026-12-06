@@ -9,9 +9,13 @@ Check locally with:
 npx --yes @photon-ai/template@latest check photon.jsonc
 ```
 
+The registry checks with the version pinned in its `.github/check/package.json` (0.4.1 when this
+was written); [publishing.md](publishing.md#preflight-checks) shows how to check with that version too.
 Add `--normalized` to inspect the manifest with defaults applied. Exit codes: `0` valid (warnings
 print without failing), `1` error or feature needing a newer Photon, `2` file unreadable. The JSON
-Schema ships at `@photon-ai/template/schema/v1.json`.
+Schema ships at `@photon-ai/template/schema/v1.json`. The `$schema` URL in the examples below serves
+an older schema (it requires `hosts` and has no `selfRun`), so an editor may flag valid manifests:
+trust `check`, not editor warnings.
 
 **Unknown fields are errors.** Prefix custom tooling fields with `x-` (ignored by Photon); allowed
 at the top level and inside `links`, each channel, `delivery`, an object-form binding, each
@@ -44,7 +48,7 @@ variable, `hosts`, `hosts.vercel`, `hosts.railway`, and `selfRun`.
 | `description` | yes | Short summary for catalog search |
 | `channels` | yes | Messaging apps the agent talks on |
 | `delivery` | yes | How messages arrive (`webhook` or `stream`) |
-| `icon`, `cover` | no | Icon and card artwork paths inside the repo |
+| `icon`, `cover` | no | Icon and card artwork paths inside the repo (`cover` coming in `0.5.0`) |
 | `categories` | no | Search keywords (up to 5) |
 | `bindings` | no | Photon-provided values injected as env vars |
 | `vars` | no | User-supplied or Photon-generated env vars |
@@ -263,7 +267,8 @@ Real examples in `photon-comm`: [`eve-agent`](https://github.com/photon-comm/eve
   square with safe padding, avoid pure white artwork on transparency, and embed fonts/images in SVGs.
 - `cover`: `./` path ending in `.png`, `.webp`, or `.svg` (formats supporting transparency;
   `.jpg`/`.jpeg` are rejected). Must exist (`E_COVER_MISSING`).
-  - Coming in `@photon-ai/template` 0.5.0 (not yet accepted by `0.4.1` — causes `E_SCHEMA`); dashboard card rendering is also coming soon.
+  - Coming in `@photon-ai/template` 0.5.0. `0.4.1` fails it with `E_SCHEMA`, so don't set `cover`
+    until the registry's pinned checker is 0.5.0 or later. Dashboard card rendering is also coming.
   - Guidelines (not checked automatically): **transparent background** with neutral/semi-transparent
     decorative elements (avoid pure `#000`/`#FFF` because `<img>` does not inherit CSS theme
     colors), placed on the **right / lower-right side** so the left side stays clear for the icon
@@ -274,7 +279,7 @@ Real examples in `photon-comm`: [`eve-agent`](https://github.com/photon-comm/eve
 
 - `license`: open-source SPDX identifier (max 64 chars, e.g. `"MIT"`, `"Apache-2.0"`). Checked by
   reviewers.
-- `links`: optional `source` (`https://` URL — your template repo or an upstream open-source repo;
+- `links`: optional `source` (`https://` URL: your template repo or an upstream open-source repo;
   verified by reviewers when different from `templates/<name>.json`), `docs`, and `support`
   (`https://` URL or `./` path with optional `#anchor`; not shown yet).
 - `author`: `{ "name": "...", "url": "https://...", "email": "..." }` (`name` required if `author`
@@ -286,9 +291,11 @@ Real examples in `photon-comm`: [`eve-agent`](https://github.com/photon-comm/eve
 (first is default).
 
 - **`imessage`** and **`whatsapp_personal`**:
-  - `lines`: `["shared"]`, `["dedicated"]`, or `["shared", "dedicated"]` (default). Note only an org
-    owner/admin can buy a dedicated line, and buying one upgrades the project.
-  - `defaultLine`: `"shared"` (default) or `"dedicated"`. Must be in `lines` (`E_DEFAULT_LINE`).
+  - `lines`: `["shared"]`, `["dedicated"]` (also set `"defaultLine": "dedicated"`, since `defaultLine`
+    defaults to `"shared"`), or `["shared", "dedicated"]` (default).
+  - `defaultLine`: `"shared"` (default) or `"dedicated"`. Must be in `lines` (`E_DEFAULT_LINE`). When
+    both are listed, a project that already has a dedicated line starts on `dedicated`, and
+    non-owner/non-admin members start on `shared`.
   - `whatsapp_personal` is not enabled for every project yet.
 - **`whatsapp_business`**, **`telegram`**, **`sms`**, **`email`**: no extra fields; set up on the
   New project page before deploy.
@@ -375,8 +382,10 @@ yourself**. Omit `hosts` for **Run it yourself** only.
   `"production"` default, `"preview"`, `"development"`; Photon tracks production builds only).
 - **`hosts.railway`**: `build` (default `{ "type": "dockerfile", "path": "Dockerfile" }` with
   digest-pinned `FROM`, or `{ "type": "image", "image": "<image>@sha256:<64-hex>" }` for an
-  auditable prebuilt image), `rootDirectory` (`"."` or `./…`), `start`
-  (max 512 chars), `volumes` (at most one `{ "mountPath": "/data", "sizeMB": 512 }`, `sizeMB` ≥ 128),
+  auditable prebuilt image; the whole value must be a valid lowercase image reference such as
+  `ghcr.io/owner/name:tag@sha256:<64-hex>`), `rootDirectory` (`"."` or `./…`), `start`
+  (max 512 chars), `volumes` (at most one, such as `{ "mountPath": "/data", "sizeMB": 512 }`: any
+  absolute `mountPath`, optional `sizeMB` ≥ 128, applied when the volume is first created),
   `restartPolicy` (`"on-failure"` default, `"always"`, `"never"`), `replicas` (`1` only, ignored).
 
 ## Run it yourself

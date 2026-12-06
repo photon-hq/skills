@@ -36,7 +36,7 @@ with `npx skills add photon-hq/skills --skill photon`, or fall back to the Photo
 
 ## Workflow
 
-Do local inspection, file creation, and validation yourself — do not hand the user a tutorial or
+Do local inspection, file creation, and validation yourself. Don't hand the user a tutorial or
 lecture them on schema rules.
 
 ### 1. Inspect the repo first (look before asking)
@@ -51,9 +51,10 @@ answer, in plain language:
 1. **Template `title` and permanent `name`** (3–63 lowercase alphanumeric + hyphens; warn once that
    `name` cannot be changed after listing). Wait to finalize `name` until publishing if they are
    still prototyping.
-2. **Channels to support** — default to `imessage` (`shared` + `dedicated` lines). Also supported:
-   `whatsapp_business`, `telegram`, `sms`, `email`, and `whatsapp_personal` (note `whatsapp_personal`
-   is not enabled on all projects yet).
+2. **Channels to support**: default to `imessage` (`shared` + `dedicated` lines). Also supported:
+   `whatsapp_business`, `telegram`, `sms`, `email`, and `whatsapp_personal`. `whatsapp_personal` is
+   not enabled on all projects yet (the `photon` skill treats it as not released), so add it only
+   when the user asks for it.
 3. **Where users should run it**:
    - **Webhook delivery** → **Vercel**, **Railway**, or **both** (`hosts` key order sets the default).
    - **Stream delivery** (Socket.IO, no public URL) → **Railway**.
@@ -65,14 +66,14 @@ answer, in plain language:
 
 Read [references/manifest.md](references/manifest.md) for examples and exact rules. Start minimal:
 only include required fields, `license`, `hosts` (if cloud-hosted), `bindings`, needed `vars`, and
-`selfRun` (`links.source` is optional — omit it, point to this repo, or credit an upstream
+`selfRun` (`links.source` is optional: omit it, point to this repo, or credit an upstream
 open-source project). Do not pile on optional fields unless useful.
 
 Ensure the agent and repository satisfy these contracts:
 
 - **Webhook templates (Vercel and/or Railway):**
   - Handle `POST` at `delivery.path` with **no redirects**.
-  - Bind `photon.webhook.secret` (required for **both** Vercel and Railway — Photon only creates the
+  - Bind `photon.webhook.secret` (required for **both** Vercel and Railway: Photon only creates the
     webhook when this is bound) and set `"signature": "standard-webhooks"`.
   - Verify Standard Webhooks signatures on the **raw** body (`verifyWebhook` from `@photon-ai/api`
     or `verify_webhook` from Python package `photonhq-api`, imported as `photon_api`). Never require
@@ -91,11 +92,13 @@ Ensure the agent and repository satisfy these contracts:
     you use `format: "json"`.
 - **Thin, reproducible, auditable repo:**
   - You do **not** need to clone an upstream open-source project's source code into the template repo.
-    A Railway template can contain just `photon.jsonc` and a `README.md` pointing
-    `hosts.railway.build` to a prebuilt, auditable public image (`{ "type": "image", "image": "<image>@sha256:<64-hex>" }`), or a thin `Dockerfile` wrapping an upstream image.
+    A Railway template can be just `photon.jsonc` and a `README.md`, with `hosts.railway.build` set
+    to a prebuilt, auditable public image (`{ "type": "image", "image": "<image>@sha256:<64-hex>" }`),
+    or a thin `Dockerfile` wrapping an upstream image.
   - Pin every Railway container image (`hosts.railway.build.image` or every pulled `Dockerfile`
     `FROM` line directly on `FROM`, never via `ARG`) with a **multi-arch** lowercase
-    `@sha256:<64-hex>` digest (see
+    `@sha256:<64-hex>` digest. `build.image` must be a whole valid image reference, such as
+    `ghcr.io/owner/name:tag@sha256:<64-hex>` (see
     [references/publishing.md](references/publishing.md#multi-arch-docker-digests)).
   - Commit lockfiles for every recognized dependency manifest in deploy scope (for Railway
     `dockerfile` builds, inside `rootDirectory`; thin image-only repos with no manifests need none).
@@ -111,7 +114,7 @@ values, and Photon CLI commands.
 
 - Point `selfRun.guide` to a committed local `./` file (e.g. `"./README.md#run-it-yourself"`), never
   an `https://` URL.
-- **Never instruct coding agents to clone your repository** — Photon's prompt already names the
+- **Never instruct coding agents to clone your repository**: Photon's prompt already names the
   reviewed `photon-comm` mirror. Check `AGENTS.md`, `CLAUDE.md`, and `.cursor/rules` for this too.
 - Keep `selfRun.envFile` consistent across `photon.jsonc`, `.gitignore`, the guide, and the start
   command. Document required secrets, how to generate any `generate` variables locally (e.g.
@@ -123,6 +126,17 @@ values, and Photon CLI commands.
 
    ```sh
    npx --yes @photon-ai/template@latest check photon.jsonc
+   ```
+
+   The registry checks with the version pinned in its
+   [`.github/check/package.json`](https://github.com/photon-comm/template-registry/blob/main/.github/check/package.json).
+   When `latest` is newer, check with that version too, since a field `latest` accepts can still
+   fail the registry check:
+
+   ```sh
+   PINNED=$(curl -fsSL https://raw.githubusercontent.com/photon-comm/template-registry/main/.github/check/package.json |
+     node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).dependencies["@photon-ai/template"]')
+   npx --yes "@photon-ai/template@$PINNED" check photon.jsonc
    ```
 
 2. Run the local preflight checks in
@@ -149,7 +163,8 @@ unavailable).
 - Perform read-only repo inspection, local edits, and local checks without asking at every step.
 - Get **one explicit yes** before external or irreversible actions: making a repo public, locking a
   permanent template `name`, pushing commits/tags, forking `photon-comm/template-registry`, or
-  opening a public PR.
+  opening a public PR. The yes covers the repository, tag and registry PR you named when asking;
+  ask again before any new push, tag or PR, such as a fix after a failed Registry check.
 - If testing live against a Photon project, follow the `photon` skill's rules before creating keys,
   webhooks, or sending test messages.
 
