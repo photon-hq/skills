@@ -95,8 +95,8 @@ An App can also be described by a manifest on its own domain instead of being re
   applies the change in place across existing installations without requiring customer admins to re-approve
   the App (installation IDs and webhook signing secrets are preserved).
 - Check `eventDelivery` on `GET /v1/organizations/{organizationId}/installations` or
-  `GET /v1/organizations/{organizationId}/installations/{installationId}`: `"delivering"` means the
-  organization approved an event subscription and at least one approved event type is deliverable
+  `GET /v1/organizations/{organizationId}/installations/{installationId}`: `"deliverable"` means the
+  organization approved an event subscription and at least one approved event type can be delivered
   (approved event types ∩ installation permissions ∩ the App's API version is non-empty), `"undeliverable"`
   means the organization approved an event subscription but none of its approved event types can be
   delivered (that intersection is empty, requiring an organization admin to approve an App update or restore
