@@ -62,8 +62,9 @@ docker buildx imagetools inspect node:24-slim --format '{{.Manifest.Digest}}'
 crane digest node:24-slim
 ```
 
-Railway builds for `linux/amd64`, so also confirm that platform is in the image's list: run
-`docker buildx imagetools inspect node:24-slim` without `--format`, or `crane manifest node:24-slim`.
+Railway builds for `linux/amd64`, so also confirm that platform is in the list of the digest you
+will pin (not the tag, which can move): run `docker buildx imagetools inspect node:24-slim@sha256:<64-hex>`
+without `--format`, or `crane manifest node:24-slim@sha256:<64-hex>`.
 
 If neither tool is available, ask the user for the multi-arch digest or look it up before writing
 `FROM node:24-slim@sha256:<64-hex>`.
@@ -172,11 +173,15 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
 
    ```sh
    TAG=v1.0.0
-   git tag "$TAG" || exit 1  # fails if the tag already exists: release a higher version instead
+   git tag "$TAG" || exit 1  # the tag exists: see below
    COMMIT=$(git rev-parse "$TAG^{commit}")
    [ "$COMMIT" = "$(git rev-parse HEAD)" ] || { echo "$TAG is not HEAD"; exit 1; }
    git push origin "$TAG" || exit 1
    ```
+
+   If `git tag` stops because the tag exists: when it is only local (an earlier push failed) and
+   points at `HEAD`, push it again; when it is already on GitHub, leave it and release a higher
+   `version`.
 
 2. **Verify public tag resolution** with the unauthenticated `git ls-remote` command above.
 
