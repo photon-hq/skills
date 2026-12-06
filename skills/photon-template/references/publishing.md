@@ -31,13 +31,16 @@ gh api "repos/photon-comm/template-registry/commits?path=templates/<name>.json&p
 #    (a repo's name can differ from its template's: openclaw-photon holds "openclaw")
 gh api --paginate "orgs/photon-comm/repos?type=public&per_page=100" --jq '.[].full_name' |
   while read -r repo; do
-    gh api "repos/$repo/contents/photon.jsonc" -H "Accept: application/vnd.github.raw" 2>/dev/null |
-      grep -E '"name"[[:space:]]*:' | sed "s|^ *|$repo: |"
+    echo "== $repo"
+    gh api "repos/$repo/contents/photon.jsonc" -H "Accept: application/vnd.github.raw" |
+      grep -E '"name"[[:space:]]*:'
   done
 ```
 
-A `0` from the first command and no repository whose top-level `name` is yours in the second means
-the name is free. (Reusing a name previously listed for the **same** repository is allowed.)
+In the second, `Not Found (HTTP 404)` under a repository means it has no `photon.jsonc`; any other
+error means the scan is incomplete, so run it again. A `0` from the first command and no repository
+whose top-level `name` is yours in the second means the name is free. (Reusing a name previously
+listed for the **same** repository is allowed.)
 
 ## Multi-arch Docker digests
 
@@ -58,6 +61,9 @@ docker buildx imagetools inspect node:24-slim --format '{{.Manifest.Digest}}'
 # Option 2: Without Docker (crane, if installed)
 crane digest node:24-slim
 ```
+
+Railway builds for `linux/amd64`, so also confirm that platform is in the image's list: run
+`docker buildx imagetools inspect node:24-slim` without `--format`, or `crane manifest node:24-slim`.
 
 If neither tool is available, ask the user for the multi-arch digest or look it up before writing
 `FROM node:24-slim@sha256:<64-hex>`.
@@ -166,9 +172,10 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
 
    ```sh
    TAG=v1.0.0
-   git tag "$TAG"
-   git push origin "$TAG"
+   git tag "$TAG" || exit 1  # fails if the tag already exists: release a higher version instead
    COMMIT=$(git rev-parse "$TAG^{commit}")
+   [ "$COMMIT" = "$(git rev-parse HEAD)" ] || { echo "$TAG is not HEAD"; exit 1; }
+   git push origin "$TAG" || exit 1
    ```
 
 2. **Verify public tag resolution** with the unauthenticated `git ls-remote` command above.
@@ -184,7 +191,7 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
    ```sh
    TAG=v1.0.0
    COMMIT=$(git -C <path-to-template-repo> rev-parse "$TAG^{commit}")
-   [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "No commit for $TAG"; exit 1; }
+   printf '%s\n' "$COMMIT" | grep -Eqx '[0-9a-f]{40}' || { echo "No commit for $TAG"; exit 1; }
    TMP=$(mktemp -d)
    (cd "$TMP" && gh repo fork photon-comm/template-registry --clone)
    cd "$TMP/template-registry"
