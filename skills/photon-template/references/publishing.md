@@ -179,9 +179,10 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
    git push origin "$TAG" || exit 1
    ```
 
-   If `git tag` stops because the tag exists: when it is only local (an earlier push failed) and
-   points at `HEAD`, push it again; when it is already on GitHub, leave it and release a higher
-   `version`.
+   If `git tag` stops because the tag exists: when it is only local (an earlier push failed),
+   delete it with `git tag -d "$TAG"` and run the block again. When it is already on GitHub, leave
+   it and pick a new tag name: while your registry PR is open, `version` can stay the same (for
+   example `v1.0.0-fix1`); after it merges, the next release needs a higher `version`.
 
 2. **Verify public tag resolution** with the unauthenticated `git ls-remote` command above.
 
@@ -231,8 +232,9 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
    which repeats the summary: `gh run view <run-id> --repo photon-comm/template-registry --log`.
 
    If a check fails, read the failed run's logs/annotations (`gh run view <run-id> --repo photon-comm/template-registry --log-failed`),
-   fix the issue in the template repo, push a new commit and tag, and update `tag` and `commit` in
-   the open PR (`version` can stay the same until merge). Ask the user before each new push.
+   fix the issue in the template repo, push a new commit and a new tag (a new name, as above), and
+   update `tag` and `commit` in the open PR (`version` can stay the same until merge). Ask the user
+   before each new push.
 
 ### Manual fallback (when `gh` is unavailable)
 
