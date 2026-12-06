@@ -179,10 +179,12 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
    git push origin "$TAG" || exit 1
    ```
 
-   If `git tag` stops because the tag exists: when it is only local (an earlier push failed),
-   delete it with `git tag -d "$TAG"` and run the block again. When it is already on GitHub, leave
-   it and pick a new tag name: while your registry PR is open, `version` can stay the same (for
-   example `v1.0.0-fix1`); after it merges, the next release needs a higher `version`.
+   If `git tag` stops because the tag exists: when it is only local, show it to the user
+   (`git show --no-patch "$TAG"`); if it points at `HEAD`, just push it, and otherwise delete it
+   with `git tag -d "$TAG"` only after they agree, then run the block again. When it is already
+   on GitHub, leave it and pick a new tag name: while your registry PR is open, `version` can stay
+   the same (for example `v1.0.0-fix1`); after it merges, the next release needs a higher
+   `version`.
 
 2. **Verify public tag resolution** with the unauthenticated `git ls-remote` command above.
 
@@ -190,12 +192,13 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
    changes strictly inside `templates/`, plain JSON, no comments, exact 3 keys, one template per
    repository):
 
-   Shells often don't keep variables between steps, so set `TAG` and `COMMIT` again here and stop
-   if `COMMIT` isn't a full SHA. Write `repository` as `https://github.com/<owner>/<repo>`, with no
-   `.git` suffix or trailing slash.
+   Shells often don't keep variables between steps, so set `TAG` again to the tag you pushed in
+   step 1 (a new name if you had to pick one), resolve `COMMIT` from it, and stop if `COMMIT` isn't
+   a full SHA. Write `repository` as `https://github.com/<owner>/<repo>`, with no `.git` suffix or
+   trailing slash.
 
    ```sh
-   TAG=v1.0.0
+   TAG=v1.0.0  # the tag pushed in step 1
    COMMIT=$(git -C <path-to-template-repo> rev-parse "$TAG^{commit}")
    printf '%s\n' "$COMMIT" | grep -Eqx '[0-9a-f]{40}' || { echo "No commit for $TAG"; exit 1; }
    TMP=$(mktemp -d)
