@@ -3,10 +3,10 @@ name: photon-template
 description: >
   Package an existing agent or build a new one into a published Photon template on
   photon-comm/template-registry. Use whenever someone wants to turn an agent into a Photon
-  template, create or debug photon.jsonc, configure Railway, Vercel, or Run it yourself deploys
-  (for iMessage, WhatsApp, Telegram, SMS, or email), or submit, update, or fix a template
-  registry pull request. Pair with the photon skill for Photon 2.0 API calls, webhooks, and
-  event streams.
+  template, write or debug photon.jsonc or @photon-ai/template check errors, configure template
+  hosts (Railway, Vercel, or Run it yourself) for the catalog, or submit, update, or fix a
+  templates/<name>.json registry pull request. Pair with the photon skill for Photon 2.0 API
+  calls, webhooks, and event streams.
 license: Apache-2.0
 metadata:
   author: photon-hq
@@ -92,19 +92,21 @@ Ensure the agent and repository satisfy these contracts:
     you use `format: "json"`.
 - **Thin, reproducible, auditable repo:**
   - You do **not** need to clone an upstream open-source project's source code into the template repo.
-    A Railway template can be just `photon.jsonc` and a `README.md`, with `hosts.railway.build` set
-    to a prebuilt, auditable public image (`{ "type": "image", "image": "<image>@sha256:<64-hex>" }`),
-    or a thin `Dockerfile` wrapping an upstream image.
-  - Pin every Railway container image (`hosts.railway.build.image` or every pulled `Dockerfile`
-    `FROM` line directly on `FROM`, never via `ARG`) with a **multi-arch** lowercase
-    `@sha256:<64-hex>` digest. `build.image` must be a whole valid image reference, such as
-    `ghcr.io/owner/name:tag@sha256:<64-hex>` (see
+    Use `hosts.railway.build: { "type": "image", "image": "<image>@sha256:<64-hex>" }` (just
+    `photon.jsonc` and a `README.md`) **only** when that prebuilt, auditable public image already
+    connects to Photon (stream or webhook `delivery.path`) and reads your `bindings` env vars. If
+    the upstream image does not speak Photon yet, wrap it in a thin `Dockerfile` that installs the
+    Photon integration or plugin (like `photon-comm/openclaw-photon`).
+  - Pin every Railway container image (`hosts.railway.build.image`, or every pulled `Dockerfile`
+    `FROM` line directly on `FROM`, never via `ARG`) with a `linux/amd64`-capable lowercase
+    `@sha256:<64-hex>` digest (see
     [references/publishing.md](references/publishing.md#multi-arch-docker-digests)).
   - Commit lockfiles for every recognized dependency manifest in deploy scope (for Railway
     `dockerfile` builds, inside `rootDirectory`; thin image-only repos with no manifests need none).
-  - Ignore `.env*` and `.photon/`, avoid opaque black-box images/packages whose source and build
-    cannot be audited, and never download or execute unpinned external code at build or run time
-    (`curl … | sh`, cloning repos, fetching binaries).
+  - Ignore `.env`, `.env.*`, and `.photon/` while keeping `.env.example` tracked (`!.env.example`),
+    avoid opaque black-box images/packages whose source and build cannot be audited, and never
+    download or execute unpinned external code at build or run time (`curl ... | sh`, cloning repos,
+    fetching binaries).
 
 ### 3. Write the Run it yourself guide
 
@@ -122,28 +124,17 @@ values, and Photon CLI commands.
 
 ### 4. Validate and preflight locally
 
-1. Validate the manifest with the latest `@photon-ai/template` checker:
-
-   ```sh
-   npx --yes @photon-ai/template@latest check photon.jsonc
-   ```
-
-   The registry checks with the version pinned in its
-   [`.github/check/package.json`](https://github.com/photon-comm/template-registry/blob/main/.github/check/package.json).
-   When `latest` is newer, check with that version too, since a field `latest` accepts can still
-   fail the registry check:
-
-   ```sh
-   PINNED=$(curl -fsSL https://raw.githubusercontent.com/photon-comm/template-registry/main/.github/check/package.json |
-     node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).dependencies["@photon-ai/template"]')
-   npx --yes "@photon-ai/template@$PINNED" check photon.jsonc
-   ```
-
-2. Run the local preflight checks in
-   [references/publishing.md](references/publishing.md#preflight-checks) (name availability,
-   lockfiles, Dockerfile digests, committed guide/artwork, clean git status with no tracked secrets).
-3. Verify dependencies install from the lockfile, the project builds/starts cleanly, and (for
-   webhooks) unsigned `POST`s are rejected while a signed `webhook.ping` returns `2xx` quickly.
+1. Validate `photon.jsonc` with both `@latest` and the registry's pinned `@photon-ai/template`
+   version, then run every preflight check (name availability, committed files, clean working tree,
+   lockfiles, and Railway digests) in
+   [references/publishing.md](references/publishing.md#preflight-checks).
+2. Smoke-test the template locally:
+   - **Code / Dockerfile builds:** verify dependencies install from the lockfile and the project
+     builds and starts cleanly.
+   - **Thin Railway `image` templates:** confirm `linux/amd64` on the pinned digest and smoke-test
+     with `docker run --rm --env-file .env <image>@sha256:...` when Docker is available.
+   - **Webhooks:** verify unsigned `POST`s are rejected and a signed `webhook.ping` returns `2xx`
+     quickly (see [Local webhook ping test](references/publishing.md#local-webhook-ping-test)).
 
 ### 5. Publish to `photon-comm/template-registry`
 
@@ -180,3 +171,9 @@ submit. End with a concise report:
 - **Links:** repo tag/commit, registry PR URL (if opened), and future catalog URL
   (`https://app.beta.photon.codes/project/new?template=<name>`).
 - **Next:** one concrete action for the user.
+
+## Keeping current
+
+- If a manifest field, check error, or registry rule here disagrees with live tools, the live
+  `@photon-ai/template` check output, `photon-comm/template-registry`'s `README.md`, and its
+  `.github/check/check.mjs` win. Update this skill with `npx skills update photon-template`.

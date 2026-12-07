@@ -9,8 +9,9 @@ Check locally with:
 npx --yes @photon-ai/template@latest check photon.jsonc
 ```
 
-The registry checks with the version pinned in its `.github/check/package.json` (0.4.1 when this
-was written); [publishing.md](publishing.md#preflight-checks) shows how to check with that version too.
+The registry checks with the version pinned in its `.github/check/package.json` (currently `0.4.1`,
+even though npm `latest` is `0.5.0`+); [publishing.md](publishing.md#preflight-checks) shows how to
+check with that version too.
 Add `--normalized` to inspect the manifest with defaults applied. Exit codes: `0` valid (warnings
 print without failing), `1` error or feature needing a newer Photon, `2` file unreadable. The JSON
 Schema ships at `@photon-ai/template/schema/v1.json`. The `$schema` URL in the examples below serves
@@ -48,7 +49,7 @@ variable, `hosts`, `hosts.vercel`, `hosts.railway`, and `selfRun`.
 | `description` | yes | Short summary for catalog search |
 | `channels` | yes | Messaging apps the agent talks on |
 | `delivery` | yes | How messages arrive (`webhook` or `stream`) |
-| `icon`, `cover` | no | Icon and card artwork paths inside the repo (`cover` coming in `0.5.0`) |
+| `icon`, `cover` | no | Icon and card artwork paths inside the repo (`cover` in `0.5.0+`; wait until the registry bumps past `0.4.1`) |
 | `categories` | no | Search keywords (up to 5) |
 | `bindings` | no | Photon-provided values injected as env vars |
 | `vars` | no | User-supplied or Photon-generated env vars |
@@ -174,8 +175,12 @@ default):
 
 ### Thin Railway image template (no cloned source code)
 
-When an upstream open-source agent publishes a public container image, the template repo only needs
-`photon.jsonc` and a `README.md` (with `docker run` instructions for **Run it yourself**):
+When an upstream open-source image **already integrates with Photon** (connects to the event stream
+or serves `delivery.path` and reads your `bindings` env vars), the template repo only needs
+`photon.jsonc` and a `README.md` (with `docker run` instructions for **Run it yourself**). If the
+upstream image does not speak Photon yet (for example stock OpenClaw), wrap it in a thin
+`Dockerfile` that installs the Photon plugin or adapter instead (see
+[`openclaw-photon`](https://github.com/photon-comm/openclaw-photon)):
 
 ```jsonc
 {
@@ -186,9 +191,9 @@ When an upstream open-source agent publishes a public container image, the templ
   "name": "my-image-agent",
   "version": "1.0.0",
   "title": "My Image Agent",
-  "description": "Deploys an auditable upstream agent image on Railway over iMessage.",
+  "description": "Deploys a Photon-ready auditable upstream agent image on Railway over iMessage.",
   "license": "MIT",
-  "links": { "source": "https://github.com/openclaw/openclaw" },
+  "links": { "source": "https://github.com/example/my-photon-agent" },
 
   "channels": [{ "type": "imessage", "lines": ["shared", "dedicated"], "defaultLine": "shared" }],
   "delivery": { "type": "stream" },
@@ -203,7 +208,7 @@ When an upstream open-source agent publishes a public container image, the templ
     "railway": {
       "build": {
         "type": "image",
-        "image": "ghcr.io/openclaw/openclaw@sha256:e73f689d663567f0fe3c5a85c54beb3e102dc21f0814bf375e9039ee2d2df51b"
+        "image": "ghcr.io/example/my-photon-agent:1.0.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
       },
       "volumes": [{ "mountPath": "/data", "sizeMB": 512 }]
     }
@@ -267,8 +272,9 @@ Real examples in `photon-comm`: [`eve-agent`](https://github.com/photon-comm/eve
   square with safe padding, avoid pure white artwork on transparency, and embed fonts/images in SVGs.
 - `cover`: `./` path ending in `.png`, `.webp`, or `.svg` (formats supporting transparency;
   `.jpg`/`.jpeg` are rejected). Must exist (`E_COVER_MISSING`).
-  - Coming in `@photon-ai/template` 0.5.0. `0.4.1` fails it with `E_SCHEMA`, so don't set `cover`
-    until the registry's pinned checker is 0.5.0 or later. Dashboard card rendering is also coming.
+  - Supported in `@photon-ai/template` `0.5.0+` (current npm `latest`), while the registry's pinned
+    `0.4.1` still fails it with `E_SCHEMA`. Don't set `cover` until the registry's pinned checker is
+    `0.5.0` or later (dashboard card rendering is also still rolling out).
   - Guidelines (not checked automatically): **transparent background** with neutral/semi-transparent
     decorative elements (avoid pure `#000`/`#FFF` because `<img>` does not inherit CSS theme
     colors), placed on the **right / lower-right side** so the left side stays clear for the icon
@@ -346,13 +352,14 @@ Rules & caveats:
 
 - `title` *(required)*: label, 1–64 chars.
 - `type` *(default `"string"`)*: `string`, `secret`, `url` (`http`/`https`), `email`, `phone`
-  (E.164), `enum` (requires `options`), `boolean` (`"true"`/`"false"`), `integer`.
+  (E.164), `enum` (requires `options`), `boolean` (`true`/`false`), `integer`.
 - `description` (max 280 chars), `link` (`https://`, shown as "Get one", reviewed by humans),
   `placeholder` (max 128 chars; keep short to avoid `E_SECRET_LITERAL`, forbidden with `generate`).
 - `required`: defaults to `true` unless `default` or `generate` is set (`W_REQUIRED_WITH_DEFAULT` if
   both `required: true` and `default`).
-- `default`: must fit `type`, `options`, and `pattern` (`E_VAR_DEFAULT`); forbidden on `secret` or
-  `generate`.
+- `default`: must fit `type`, `options`, and `pattern` (`E_VAR_DEFAULT`; use unquoted JSON literals
+  for `boolean` and `integer`, such as `false` or `30`, even though hosts inject env vars as
+  strings); forbidden on `secret` or `generate`.
 - `pattern`: regex up to 256 chars (unanchored unless `^…$`; unsafe backtracking fails with
   `E_VAR_PATTERN_UNSAFE`).
 - `options` *(required for `enum`; ignored on other types)*: 1–50 strings or `{ "value", "label" }`.
@@ -416,6 +423,6 @@ yourself**. Omit `hosts` for **Run it yourself** only.
 | `E_VAR_DEFAULT` | Variable `default` does not match `type`, `options`, or `pattern`. |
 | `W_REQUIRED_WITH_DEFAULT` | Warning: variable has both `required: true` and `default`. |
 | `E_HOST_DELIVERY` | Declared host does not support `delivery.type`. |
-| `E_ICON_MISSING`, `E_COVER_MISSING` | Referenced `icon` or `cover` (coming in `0.5.0`) file does not exist. |
+| `E_ICON_MISSING`, `E_COVER_MISSING` | Referenced `icon` or `cover` (`0.5.0+`) file does not exist. |
 | `E_SECRET_LITERAL` | String (anywhere except `$schema`) matches a real secret shape (`pho_sk_`, `whsec_`, `sk-`, `ghp_`, `xox…-`). |
 | `W_PATH_MISSING` | Warning (workspace only): template directory does not exist. |

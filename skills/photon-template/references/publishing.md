@@ -8,6 +8,7 @@ submitting a pull request, inspecting check results, and maintaining listed temp
 - [Check name availability](#check-name-availability)
 - [Multi-arch Docker digests](#multi-arch-docker-digests)
 - [Preflight checks](#preflight-checks)
+- [Local webhook ping test](#local-webhook-ping-test)
 - [Human review criteria](#human-review-criteria)
 - [Submit the PR](#submit-the-pr)
 - [Maintaining a listed template](#maintaining-a-listed-template)
@@ -33,12 +34,13 @@ gh api --paginate "orgs/photon-comm/repos?type=public&per_page=100" --jq '.[].fu
   while read -r repo; do
     echo "== $repo"
     gh api "repos/$repo/contents/photon.jsonc" -H "Accept: application/vnd.github.raw" |
-      grep -E '"name"[[:space:]]*:'
+      grep -E '"name"[[:space:]]*:' || true
   done
 ```
 
 In the second, `Not Found (HTTP 404)` under a repository means it has no `photon.jsonc`; any other
-error means the scan is incomplete, so run it again. A `0` from the first command and no repository
+error means the scan is incomplete, so run it again. Ignore nested `"author": { "name": ... }`
+lines; only a repository's top-level `"name"` counts. A `0` from the first command and no repository
 whose top-level `name` is yours in the second means the name is free. (Reusing a name previously
 listed for the **same** repository is allowed.)
 
@@ -64,46 +66,52 @@ crane digest node:24-slim
 
 Railway builds for `linux/amd64`, so also confirm that platform is in the list of the digest you
 will pin (not the tag, which can move): run `docker buildx imagetools inspect node:24-slim@sha256:<64-hex>`
-without `--format`, or `crane manifest node:24-slim@sha256:<64-hex>`.
+without `--format`, or `crane manifest node:24-slim@sha256:<64-hex>` (for single-arch images without
+an OCI index, check `os` and `architecture` with `crane config node:24-slim@sha256:<64-hex>`).
 
 If neither tool is available, ask the user for the multi-arch digest or look it up before writing
 `FROM node:24-slim@sha256:<64-hex>`.
 
 ## Preflight checks
 
-Run checks 1–5 locally **before** tagging, so the registry check passes on the first try. Check 6
+Run checks 1–6 locally **before** tagging, so the registry check passes on the first try. Check 7
 reads GitHub, so it runs after you push the tag (step 2 of [Submit the PR](#submit-the-pr)):
 
-1. **Manifest check:**
+1. **Name availability:** Confirm `name` is free in both `photon-comm/template-registry` history and
+   every public `photon-comm` repository ([Check name availability](#check-name-availability)).
+
+2. **Manifest check:** Run both `@latest` and the version pinned in the registry's
+   [`.github/check/package.json`](https://github.com/photon-comm/template-registry/blob/main/.github/check/package.json)
+   (the CLI does not print its version, and a field `latest` accepts, such as `cover` in `0.5.0`,
+   still fails the registry check while it pins `0.4.1`):
 
    ```sh
    npx --yes @photon-ai/template@latest check photon.jsonc
-   ```
 
-   The registry checks with the version pinned in its
-   [`.github/check/package.json`](https://github.com/photon-comm/template-registry/blob/main/.github/check/package.json).
-   When `latest` is newer, check with that version too, since a field `latest` accepts can still
-   fail the registry check:
-
-   ```sh
-   PINNED=$(curl -fsSL https://raw.githubusercontent.com/photon-comm/template-registry/main/.github/check/package.json |
-     node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).dependencies["@photon-ai/template"]')
-   npx --yes "@photon-ai/template@$PINNED" check photon.jsonc
+   (
+     set -eu
+     PINNED=$(curl -fsSL https://raw.githubusercontent.com/photon-comm/template-registry/main/.github/check/package.json |
+       node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).dependencies["@photon-ai/template"]')
+     [ -n "$PINNED" ] && [ "$PINNED" != undefined ] || { echo "Could not read pinned @photon-ai/template version"; exit 1; }
+     npx --yes "@photon-ai/template@$PINNED" check photon.jsonc
+   )
    ```
 
    Confirm `kind` is not `"workspace"` and `license` is an open-source SPDX identifier (such as
    `MIT` or `Apache-2.0`). `links.source` is optional (if set to a different repo, such as an
    upstream open-source project, confirm it is accurate and not misleading).
 
-2. **Committed local files:** Confirm `icon`, `cover` (only once the pinned checker accepts it), and
+3. **Committed local files:** Confirm `icon`, `cover` (only once the pinned checker accepts it), and
    `selfRun.guide` (if set; it must start with `./`, never `https://`) exist and are tracked by git
    (`git ls-files`). The standalone CLI does not check that `selfRun.guide` exists, but the registry
    check does.
 
-3. **Clean working tree & no leaked secrets:** Confirm `.env*` and `.photon/` are gitignored and not
-   tracked (`git status`, `git ls-files '*.env*'`), and nothing secret is staged.
+4. **Clean working tree & no leaked secrets:** Confirm `.env`, `.env.*`, and `.photon/` are
+   gitignored while `.env.example` stays tracked (`!.env.example`), no real env files are tracked
+   (`git ls-files '*.env*' ':!.env.example'`), `git status` is clean after committing your release,
+   and nothing secret is staged.
 
-4. **Lockfiles in every deploy scope:** Every recognized dependency manifest in scope needs a
+5. **Lockfiles in every deploy scope:** Every recognized dependency manifest in scope needs a
    committed lockfile next to it or in a parent directory within scope:
    - **Railway (`dockerfile` builds):** inside `hosts.railway.rootDirectory` **only** (Railway pulls
      only that directory; a lockfile above it does not count).
@@ -124,16 +132,18 @@ reads GitHub, so it runs after you push the tag (step 2 of [Submit the PR](#subm
    | `composer.json` | `composer.lock` |
    | `mix.exs` | `mix.lock` |
 
-5. **Railway build check (if `hosts.railway` is set):**
+6. **Railway build check (if `hosts.railway` is set):**
    - **`build.type: "image"`:** `build.image` is a whole valid lowercase image reference ending
-     with a multi-arch `@sha256:<64-hex>` digest (such as `ghcr.io/owner/name:tag@sha256:<64-hex>`)
-     and comes from a public, auditable source/build.
+     with a `linux/amd64`-capable `@sha256:<64-hex>` digest (such as
+     `ghcr.io/owner/name:tag@sha256:<64-hex>`), comes from a public, auditable source/build, and
+     already speaks Photon with your `bindings` env vars. Smoke-test locally with
+     `docker run --rm --env-file .env <image>@sha256:<64-hex>` when Docker is installed.
    - **`build.type: "dockerfile"` (default):** the Dockerfile exists at `path` inside
      `rootDirectory`, installs from the lockfile (`npm ci`, `pnpm install --frozen-lockfile`,
      `uv sync --frozen`), and every pulled `FROM` line ends with lowercase `@sha256:<64-hex>`
      directly on `FROM`.
 
-6. **Public repo & pushed tag check (after pushing the tag; same method `check.mjs` uses):**
+7. **Public repo & pushed tag check (after pushing the tag; same method `check.mjs` uses):**
 
    ```sh
    GIT_TERMINAL_PROMPT=0 git -c credential.helper= ls-remote \
@@ -141,6 +151,35 @@ reads GitHub, so it runs after you push the tag (step 2 of [Submit the PR](#subm
    ```
 
    If this fails or returns empty, the repository is private or the tag has not been pushed.
+
+## Local webhook ping test
+
+For webhook templates, start the server locally with a throwaway `PHOTON_WEBHOOK_SECRET` (any
+`whsec_<base64>` string), confirm an unsigned `POST` to `delivery.path` is rejected (`4xx`), and
+confirm a Standard Webhooks signed `webhook.ping` returns `2xx` within 5 seconds:
+
+```sh
+# 1. Unsigned POST must fail (4xx)
+curl -i -X POST "http://127.0.0.1:3000/api/photon" \
+  -H "Content-Type: application/json" -d '{"type":"webhook.ping"}'
+
+# 2. Signed webhook.ping must return 2xx quickly (uses PHOTON_WEBHOOK_SECRET from env)
+WEBHOOK_URL="http://127.0.0.1:3000/api/photon" node --input-type=module -e '
+import crypto from "node:crypto";
+const secret = process.env.PHOTON_WEBHOOK_SECRET;
+if (!secret) throw new Error("Set PHOTON_WEBHOOK_SECRET");
+const id = "msg_test_ping", ts = String(Math.floor(Date.now() / 1000));
+const body = JSON.stringify({ id, type: "webhook.ping", createdAt: new Date().toISOString(), data: {} });
+const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+const sig = "v1," + crypto.createHmac("sha256", key).update(`${id}.${ts}.${body}`).digest("base64");
+const res = await fetch(process.env.WEBHOOK_URL, {
+  method: "POST",
+  headers: { "content-type": "application/json", "webhook-id": id, "webhook-timestamp": ts, "webhook-signature": sig },
+  body,
+});
+console.log(res.status, await res.text());
+'
+```
 
 ## Human review criteria
 
@@ -167,24 +206,36 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
 
 ### Automated flow (when `gh` is authenticated)
 
-1. **Tag and push in the template repo**, then resolve the underlying 40-character commit SHA.
-   Name the tag after `version` in `photon.jsonc` (`1.0.0` → `v1.0.0`). A tag starts with a
-   letter or digit, has no `@` or `..`, and is at most 128 characters:
+1. **Commit, ensure a public GitHub remote exists, tag, and push** in the template repo.
+   If this is a brand-new local repo with no GitHub remote yet (after the user's explicit yes),
+   create one with `gh repo create <owner>/<repo> --public --source . --push`. If an existing repo
+   is private and the user agrees to make it public, run
+   `gh repo edit <owner>/<repo> --visibility public --accept-visibility-change-consequences`.
+
+   Name the tag after `version` in `photon.jsonc` (`1.0.0` → `v1.0.0`, or `template-v1.0.0` if an
+   existing repo already uses `v*` release tags). A tag starts with a letter or digit, has no `@` or
+   `..`, and is at most 128 characters. Push both your release branch (`HEAD`) and the tag so the
+   default branch on GitHub stays current:
 
    ```sh
-   TAG=v1.0.0
-   git tag "$TAG" || exit 1  # the tag exists: see below
-   COMMIT=$(git rev-parse "$TAG^{commit}")
-   [ "$COMMIT" = "$(git rev-parse HEAD)" ] || { echo "$TAG is not HEAD"; exit 1; }
-   git push origin "$TAG" || exit 1
+   (
+     set -eu
+     [ -z "$(git status --porcelain)" ] || { echo "Commit your template changes first"; exit 1; }
+     git cat-file -e HEAD:photon.jsonc || { echo "HEAD is missing photon.jsonc"; exit 1; }
+     TAG=v1.0.0
+     git tag "$TAG"  # if the tag exists: see below
+     COMMIT=$(git rev-parse "$TAG^{commit}")
+     [ "$COMMIT" = "$(git rev-parse HEAD)" ] || { echo "$TAG is not HEAD"; exit 1; }
+     git push origin HEAD "$TAG"
+   )
    ```
 
    If `git tag` stops because the tag exists: when it is only local, show it to the user
-   (`git show --no-patch "$TAG"`); if it points at `HEAD`, just push it, and otherwise delete it
-   with `git tag -d "$TAG"` only after they agree, then run the block again. When it is already
-   on GitHub, leave it and pick a new tag name: while your registry PR is open, `version` can stay
-   the same (for example `v1.0.0-fix1`); after it merges, the next release needs a higher
-   `version`.
+   (`git show --no-patch "$TAG"`); if it points at `HEAD`, push `HEAD` and `$TAG` as is, and
+   otherwise delete it with `git tag -d "$TAG"` only after they agree, then run the block again.
+   When it is already on GitHub, leave it and pick a new tag name: while your registry PR is open,
+   `version` can stay the same (for example `v1.0.0-fix1` or `template-v1.0.0-fix1`); after it
+   merges, the next release needs a higher `version`.
 
 2. **Verify public tag resolution** with the unauthenticated `git ls-remote` command above.
 
@@ -193,51 +244,75 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
    repository):
 
    Shells often don't keep variables between steps, so set `TAG` again to the tag you pushed in
-   step 1 (a new name if you had to pick one), resolve `COMMIT` from it, and stop if `COMMIT` isn't
-   a full SHA. Write `repository` as `https://github.com/<owner>/<repo>`, with no `.git` suffix or
-   trailing slash.
+   step 1 (a new name if you had to pick one), resolve `COMMIT` from it, and run inside a guarded
+   subshell (`set -eu`) so a failed fork or `cd` never touches the author's template repo. Write
+   `repository` as `https://github.com/<owner>/<repo>`, with no `.git` suffix or trailing slash.
 
    ```sh
-   TAG=v1.0.0  # the tag pushed in step 1
-   COMMIT=$(git -C <path-to-template-repo> rev-parse "$TAG^{commit}")
-   printf '%s\n' "$COMMIT" | grep -Eqx '[0-9a-f]{40}' || { echo "No commit for $TAG"; exit 1; }
-   TMP=$(mktemp -d)
-   (cd "$TMP" && gh repo fork photon-comm/template-registry --clone)
-   cd "$TMP/template-registry"
-   git fetch upstream
-   git checkout -B "add-<name>" upstream/main
-   mkdir -p templates
-   cat > "templates/<name>.json" <<EOF
-   {
-     "repository": "https://github.com/<owner>/<repo>",
-     "tag": "${TAG}",
-     "commit": "${COMMIT}"
-   }
-   EOF
-   git add "templates/<name>.json"
-   git commit -m "feat(templates): add <name> ${TAG}"
-   git push -u origin "add-<name>"
-   OWNER=$(gh api user --jq .login)
-   gh pr create --repo photon-comm/template-registry \
-     --base main --head "${OWNER}:add-<name>" \
-     --title "feat(templates): add <name> ${TAG}" \
-     --body "Submits \`<name>\` (${TAG}) from https://github.com/<owner>/<repo>."
+   (
+     set -eu
+     TAG=v1.0.0  # the tag pushed in step 1
+     REPO_URL="https://github.com/<owner>/<repo>"
+     COMMIT=$(git -C <path-to-template-repo> rev-parse "$TAG^{commit}")
+     printf '%s\n' "$COMMIT" | grep -Eqx '[0-9a-f]{40}' || { echo "No commit for $TAG"; exit 1; }
+     TMP=$(mktemp -d)
+     (cd "$TMP" && gh repo fork photon-comm/template-registry --clone)
+     cd "$TMP/template-registry"
+     git fetch upstream
+     git checkout -B "add-<name>" upstream/main
+     mkdir -p templates
+     printf '{\n  "repository": "%s",\n  "tag": "%s",\n  "commit": "%s"\n}\n' \
+       "$REPO_URL" "$TAG" "$COMMIT" > "templates/<name>.json"
+     git add "templates/<name>.json"
+     git commit -m "feat(templates): add <name> ${TAG}"
+     git push -u origin "add-<name>"
+     OWNER=$(gh api user --jq .login)
+     gh pr create --repo photon-comm/template-registry \
+       --base main --head "${OWNER}:add-<name>" \
+       --title "feat(templates): add <name> ${TAG}" \
+       --body "Submits <name> (${TAG}) from ${REPO_URL}."
+   )
    ```
 
 4. **Check the Registry check run:** The check writes results to the **GitHub Actions Job Summary**
-   and error annotations; it **does not comment on the PR**. Find its status and link with:
+   and error annotations; it **does not comment on the PR**. Wait a few seconds after opening the
+   PR, then query checks with `--json` so the run URL is never truncated in a terminal (`gh pr
+   checks` exits `8` while checks are still pending):
 
    ```sh
-   gh pr checks <pr-number> --repo photon-comm/template-registry
+   gh pr checks <pr-number> --repo photon-comm/template-registry \
+     --json name,state,bucket,link,workflow
    ```
 
-   Open the **Registry** link from that output to read the Job Summary, or print the run's log,
+   Open the `link` from the `Registry` workflow to read the Job Summary, or print the run's log,
    which repeats the summary: `gh run view <run-id> --repo photon-comm/template-registry --log`.
+   Once `Registry` is green, a Photon maintainer reviews the commit and merges, updating the
+   `photon-comm` mirror and the repository's Contributors list.
 
    If a check fails, read the failed run's logs/annotations (`gh run view <run-id> --repo photon-comm/template-registry --log-failed`),
-   fix the issue in the template repo, push a new commit and a new tag (a new name, as above), and
-   update `tag` and `commit` in the open PR (`version` can stay the same until merge). Ask the user
-   before each new push.
+   fix the issue in the template repo, push a new commit and a new tag (a new name, as above;
+   `version` can stay the same until merge), and update `tag` and `commit` on the existing PR
+   branch (`origin/add-<name>` in your fork). Ask the user before each new push:
+
+   ```sh
+   (
+     set -eu
+     TAG=v1.0.0-fix1  # new tag pushed from the template repo
+     REPO_URL="https://github.com/<owner>/<repo>"
+     COMMIT=$(git -C <path-to-template-repo> rev-parse "$TAG^{commit}")
+     printf '%s\n' "$COMMIT" | grep -Eqx '[0-9a-f]{40}' || { echo "No commit for $TAG"; exit 1; }
+     OWNER=$(gh api user --jq .login)
+     TMP=$(mktemp -d)
+     gh repo clone "${OWNER}/template-registry" "$TMP/template-registry"
+     cd "$TMP/template-registry"
+     git checkout -B "add-<name>" "origin/add-<name>"
+     printf '{\n  "repository": "%s",\n  "tag": "%s",\n  "commit": "%s"\n}\n' \
+       "$REPO_URL" "$TAG" "$COMMIT" > "templates/<name>.json"
+     git add "templates/<name>.json"
+     git commit -m "fix(templates): update <name> to ${TAG}"
+     git push origin "add-<name>"
+   )
+   ```
 
 ### Manual fallback (when `gh` is unavailable)
 
