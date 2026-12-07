@@ -65,7 +65,7 @@ two: read [migrate-from-1.md](references/migrate-from-1.md) and ask the user wha
 | Let an AI client work on their account through MCP | [mcp.md](references/mcp.md) |
 | Build a Chat SDK bot, or use Convex or Dify | [chat-sdk.md](references/chat-sdk.md) |
 | Build a product that other organizations install | [apps.md](references/apps.md) |
-| Package an agent as a Photon template or submit to `photon-comm/template-registry` | Use the `photon-template` skill (`npx skills add photon-hq/skills --skill photon-template`) |
+| Package an agent as a Photon template or submit to `photon-comm/template-registry` | The `photon-template` skill (if it isn't installed, ask before installing it: `npx skills add photon-hq/skills --skill photon-template`) |
 | Move a 1.0 (Spectrum) integration to 2.0 | [migrate-from-1.md](references/migrate-from-1.md) |
 
 ## What each surface can do

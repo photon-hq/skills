@@ -98,8 +98,8 @@ Ensure the agent and repository satisfy these contracts:
     the upstream image does not speak Photon yet, wrap it in a thin `Dockerfile` that installs the
     Photon integration or plugin (like `photon-comm/openclaw-photon`).
   - Pin every Railway container image (`hosts.railway.build.image`, or every pulled `Dockerfile`
-    `FROM` line directly on `FROM`, never via `ARG`) with a `linux/amd64`-capable lowercase
-    `@sha256:<64-hex>` digest (see
+    `FROM` line directly on `FROM`, never via `ARG`) with a **multi-arch** lowercase
+    `@sha256:<64-hex>` digest that includes `linux/amd64` (see
     [references/publishing.md](references/publishing.md#multi-arch-docker-digests)).
   - Commit lockfiles for every recognized dependency manifest in deploy scope (for Railway
     `dockerfile` builds, inside `rootDirectory`; thin image-only repos with no manifests need none).

@@ -66,8 +66,9 @@ crane digest node:24-slim
 
 Railway builds for `linux/amd64`, so also confirm that platform is in the list of the digest you
 will pin (not the tag, which can move): run `docker buildx imagetools inspect node:24-slim@sha256:<64-hex>`
-without `--format`, or `crane manifest node:24-slim@sha256:<64-hex>` (for single-arch images without
-an OCI index, check `os` and `architecture` with `crane config node:24-slim@sha256:<64-hex>`).
+without `--format`, or `crane manifest node:24-slim@sha256:<64-hex>`. If it shows one image
+(`config` and `layers`) instead of a list of platforms, that digest isn't multi-arch: pin the
+index digest instead.
 
 If neither tool is available, ask the user for the multi-arch digest or look it up before writing
 `FROM node:24-slim@sha256:<64-hex>`.
@@ -108,8 +109,12 @@ reads GitHub, so it runs after you push the tag (step 2 of [Submit the PR](#subm
 
 4. **Clean working tree & no leaked secrets:** Confirm `.env`, `.env.*`, and `.photon/` are
    gitignored while `.env.example` stays tracked (`!.env.example`), no real env files are tracked
-   (`git ls-files '*.env*' ':!.env.example'`), `git status` is clean after committing your release,
-   and nothing secret is staged.
+   (`git ls-files '*.env*' ':!*.env.example'`), `git status` is clean after committing your release,
+   and nothing secret is staged. The registry mirror copies your commit **and its history**, so also
+   confirm no env file was ever committed:
+   `git log --all --format= --name-only -- '*.env*' ':!*.env.example' '.photon/*'` must print
+   nothing. If it prints a file, stop and tell the user: rotate the secrets it held before the
+   repository becomes public.
 
 5. **Lockfiles in every deploy scope:** Every recognized dependency manifest in scope needs a
    committed lockfile next to it or in a parent directory within scope:
@@ -134,7 +139,7 @@ reads GitHub, so it runs after you push the tag (step 2 of [Submit the PR](#subm
 
 6. **Railway build check (if `hosts.railway` is set):**
    - **`build.type: "image"`:** `build.image` is a whole valid lowercase image reference ending
-     with a `linux/amd64`-capable `@sha256:<64-hex>` digest (such as
+     with a multi-arch `@sha256:<64-hex>` digest that includes `linux/amd64` (such as
      `ghcr.io/owner/name:tag@sha256:<64-hex>`), comes from a public, auditable source/build, and
      already speaks Photon with your `bindings` env vars. Smoke-test locally with
      `docker run --rm --env-file .env <image>@sha256:<64-hex>` when Docker is installed.
@@ -154,17 +159,19 @@ reads GitHub, so it runs after you push the tag (step 2 of [Submit the PR](#subm
 
 ## Local webhook ping test
 
-For webhook templates, start the server locally with a throwaway `PHOTON_WEBHOOK_SECRET` (any
-`whsec_<base64>` string), confirm an unsigned `POST` to `delivery.path` is rejected (`4xx`), and
-confirm a Standard Webhooks signed `webhook.ping` returns `2xx` within 5 seconds:
+For webhook templates, start the server locally with a throwaway webhook secret (any
+`whsec_<base64>` string, such as `"whsec_$(openssl rand -base64 32)"`) in the env var your
+`photon.webhook.secret` binding names, and export the same value as `PHOTON_WEBHOOK_SECRET` for the
+snippet. Confirm an unsigned `POST` to `delivery.path` is rejected (`4xx`) and a Standard Webhooks
+signed `webhook.ping` returns `2xx` within 5 seconds. Replace `<port>` and `<delivery.path>`:
 
 ```sh
 # 1. Unsigned POST must fail (4xx)
-curl -i -X POST "http://127.0.0.1:3000/api/photon" \
+curl -i -X POST "http://127.0.0.1:<port><delivery.path>" \
   -H "Content-Type: application/json" -d '{"type":"webhook.ping"}'
 
-# 2. Signed webhook.ping must return 2xx quickly (uses PHOTON_WEBHOOK_SECRET from env)
-WEBHOOK_URL="http://127.0.0.1:3000/api/photon" node --input-type=module -e '
+# 2. Signed webhook.ping must return 2xx within 5 seconds (uses PHOTON_WEBHOOK_SECRET from env)
+WEBHOOK_URL="http://127.0.0.1:<port><delivery.path>" node --input-type=module -e '
 import crypto from "node:crypto";
 const secret = process.env.PHOTON_WEBHOOK_SECRET;
 if (!secret) throw new Error("Set PHOTON_WEBHOOK_SECRET");
@@ -176,6 +183,8 @@ const res = await fetch(process.env.WEBHOOK_URL, {
   method: "POST",
   headers: { "content-type": "application/json", "webhook-id": id, "webhook-timestamp": ts, "webhook-signature": sig },
   body,
+  redirect: "manual",
+  signal: AbortSignal.timeout(5000),
 });
 console.log(res.status, await res.text());
 '
@@ -209,30 +218,37 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
 1. **Commit, ensure a public GitHub remote exists, tag, and push** in the template repo.
    If this is a brand-new local repo with no GitHub remote yet (after the user's explicit yes),
    create one with `gh repo create <owner>/<repo> --public --source . --push`. If an existing repo
-   is private and the user agrees to make it public, run
+   is private and the user agrees to make it public, first run the history check in preflight
+   check 4 (making it public publishes every commit), then run
    `gh repo edit <owner>/<repo> --visibility public --accept-visibility-change-consequences`.
 
    Name the tag after `version` in `photon.jsonc` (`1.0.0` → `v1.0.0`, or `template-v1.0.0` if an
    existing repo already uses `v*` release tags). A tag starts with a letter or digit, has no `@` or
-   `..`, and is at most 128 characters. Push both your release branch (`HEAD`) and the tag so the
-   default branch on GitHub stays current:
+   `..`, and is at most 128 characters. Push your release branch first and the tag only after it,
+   so a rejected branch push never leaves a public tag behind (release from the default branch to
+   keep it current on GitHub):
 
    ```sh
    (
      set -eu
      [ -z "$(git status --porcelain)" ] || { echo "Commit your template changes first"; exit 1; }
      git cat-file -e HEAD:photon.jsonc || { echo "HEAD is missing photon.jsonc"; exit 1; }
+     git symbolic-ref -q HEAD >/dev/null || { echo "Check out the release branch first"; exit 1; }
      TAG=v1.0.0
      git tag "$TAG"  # if the tag exists: see below
      COMMIT=$(git rev-parse "$TAG^{commit}")
      [ "$COMMIT" = "$(git rev-parse HEAD)" ] || { echo "$TAG is not HEAD"; exit 1; }
-     git push origin HEAD "$TAG"
+     git push origin HEAD
+     git push origin "$TAG"
    )
    ```
 
-   If `git tag` stops because the tag exists: when it is only local, show it to the user
-   (`git show --no-patch "$TAG"`); if it points at `HEAD`, push `HEAD` and `$TAG` as is, and
-   otherwise delete it with `git tag -d "$TAG"` only after they agree, then run the block again.
+   If the branch push is rejected because GitHub has newer commits, the tag stays local: show the
+   user, integrate the remote commits only after they agree, and delete and recreate the local tag
+   on the new `HEAD` as below. If `git tag` stops because the tag exists: when it is only local,
+   show it to the user (`git show --no-patch "$TAG"`); if it points at `HEAD`, run the two pushes
+   as is, and otherwise delete it with `git tag -d "$TAG"` only after they agree, then run the
+   block again.
    When it is already on GitHub, leave it and pick a new tag name: while your registry PR is open,
    `version` can stay the same (for example `v1.0.0-fix1` or `template-v1.0.0-fix1`); after it
    merges, the next release needs a higher `version`.
@@ -276,8 +292,9 @@ Ask the user for confirmation before pushing tags, forking, or opening a public 
 
 4. **Check the Registry check run:** The check writes results to the **GitHub Actions Job Summary**
    and error annotations; it **does not comment on the PR**. Wait a few seconds after opening the
-   PR, then query checks with `--json` so the run URL is never truncated in a terminal (`gh pr
-   checks` exits `8` while checks are still pending):
+   PR, then query checks with `--json` so the run URL is never truncated in a terminal. With
+   `--json` the command exits `0` whatever the result, so read each check's `bucket` (`pending`,
+   `pass`, or `fail`) and query again while `Registry` is `pending`:
 
    ```sh
    gh pr checks <pr-number> --repo photon-comm/template-registry \
