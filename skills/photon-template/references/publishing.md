@@ -196,14 +196,21 @@ Reviewers read the full commit on a new submission and `git diff --text` since t
 commit on updates (including files marked `-diff` or `binary` in `.gitattributes`):
 
 - **Open-source license:** `license` is a valid open-source SPDX identifier.
-- **Reproducible code from the commit alone:** Lockfile installs only; no build-time or runtime
-  unpinned code downloads (`curl … | sh`, cloning your repo, fetching binaries).
+- **Reproducible code from the commit alone:** Lockfile installs only; builds (`Dockerfile`, cloud
+  deploys) and agent runtime may never download or execute unpinned external code (`curl … | sh`,
+  cloning repos, unverified binary downloads). Local **Run it yourself** setup scripts may offer
+  to install well-known official host prerequisites (such as Claude Code, Homebrew, Docker, or Node)
+  only after showing the source and command and getting explicit user confirmation — never silently
+  by default, and never from unknown third-party domains.
 - **Thin templates & auditable images:** You do not need to clone an upstream project's source code
   into your template repo. Wrapping an auditable public upstream image or locked package is fine,
   while opaque black-box images or packages whose source and build cannot be audited are rejected.
 - **Safe coding-agent instructions:** Reviewers inspect `README.md`, `selfRun.guide`, `AGENTS.md`,
-  `CLAUDE.md`, and `.cursor/rules`. None may instruct cloning your repo directly (Photon points to
-  the mirror), and webhook guides must point to the user's running agent.
+  `CLAUDE.md`, and `.cursor/rules`. None may instruct cloning your repo or an upstream repo directly
+  (Photon points to the mirror), and webhook guides must point to the user's running agent. When
+  wrapping or forking a large upstream project, put Photon setup in a dedicated `selfRun.guide` file
+  (such as `./docs/photon-setup.md`) so coding agents reading the full file don't mix it with
+  upstream `Quick Start` instructions.
 - **Honest links & transparent data handling:** Reviewers check every `vars.<NAME>.link` destination,
   verify any `links.source` pointing to a different (upstream) repository is accurate and not
   misleading, and inspect whether messages are forwarded to external services (telemetry, LLM

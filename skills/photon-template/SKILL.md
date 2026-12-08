@@ -84,12 +84,25 @@ Ensure the agent and repository satisfy these contracts:
 - **Stream templates (Railway):**
   - Bind `photon.project.id` and `photon.project.secret`, and connect to Photon's Socket.IO stream
     within 10 minutes of startup.
+  - If a stream template also runs an HTTP server (for `/health` or a framework/admin API),
+    authenticate all non-health routes (for example with a generated secret using
+    `generate: { "type": "random" }`) and default local binds to `127.0.0.1` so HTTP callers cannot
+    bypass `photon.owner.phones` or conversation isolation.
 - **Photon 2.0 & env defaults:**
-  - Send `Photon-Version: 2026-07-01`, use idempotency key `reply:<message id>`, answer only
-    `sentBy.kind === "human"`, and treat inbound content as untrusted data.
-  - Default `photon.api.url` (root origin, **no `/v1`**) to `https://api.photon.codes`. Treat an
-    empty `photon.owner.phones` list as "answer everyone", and accept plain/CSV handles locally if
-    you use `format: "json"`.
+  - Send `Photon-Version: 2026-07-01`, use idempotency key `reply:<message id>`, and treat inbound
+    content as untrusted data. By default, answer only `sentBy.kind === "human"` to prevent
+    self-echo and accidental loops; if intentionally building same-project agent-to-agent
+    messaging, still skip self (check `sentBy.id === receivedBy?.id` after narrowing `platform`,
+    and compare `sentBy.id` or `sentBy.handle` against your own agent identity when `receivedBy` is
+    omitted, such as in group chats) and enforce an explicit peer allowlist plus turn or rate limits.
+  - Verify sender authorization or allowlist checks **before** inbound side effects such as
+    marking messages read, mutating conversation state, or downloading attachments.
+  - Default `photon.api.url` (root origin, **no `/v1`**) to `https://api.photon.codes`, and accept
+    plain/CSV handles locally if you use `format: "json"`. When `photon.owner.phones` is empty
+    (dedicated line or lineless channel), general-purpose assistants may answer everyone, whereas
+    privileged or personal agents (such as local/container-running agents) should fall back to
+    runtime pairing or require explicit local owner configuration rather than silently dropping
+    messages.
 - **Thin, reproducible, auditable repo:**
   - You do **not** need to clone an upstream open-source project's source code into the template repo.
     Use `hosts.railway.build: { "type": "image", "image": "<image>@sha256:<64-hex>" }` (just
@@ -105,8 +118,11 @@ Ensure the agent and repository satisfy these contracts:
     `dockerfile` builds, inside `rootDirectory`; thin image-only repos with no manifests need none).
   - Ignore `.env`, `.env.*`, and `.photon/` while keeping `.env.example` tracked (`!.env.example`),
     avoid opaque black-box images/packages whose source and build cannot be audited, and never
-    download or execute unpinned external code at build or run time (`curl ... | sh`, cloning repos,
-    fetching binaries).
+    download or execute unpinned external code in builds (`Dockerfile`, cloud deploys) or agent
+    runtime (`curl ... | sh`, cloning repos, unverified binary downloads). Local **Run it yourself**
+    setup scripts may offer to install well-known official host prerequisites (such as Claude Code,
+    Homebrew, Docker, or Node) only after showing the source and command and getting explicit user
+    confirmation — never silently by default, and never from unknown third-party domains.
 
 ### 3. Write the Run it yourself guide
 
@@ -114,10 +130,13 @@ Every template offers **Run it yourself**, where Photon gives the user's coding 
 URL, `selfRun.guide` (default `README.md`), `selfRun.envFile` (default `.env`), non-secret `vars`
 values, and Photon CLI commands.
 
-- Point `selfRun.guide` to a committed local `./` file (e.g. `"./README.md#run-it-yourself"`), never
-  an `https://` URL.
-- **Never instruct coding agents to clone your repository**: Photon's prompt already names the
-  reviewed `photon-comm` mirror. Check `AGENTS.md`, `CLAUDE.md`, and `.cursor/rules` for this too.
+- Point `selfRun.guide` to a committed local `./` file (never an `https://` URL). For a short
+  standalone template, `"./README.md#run-it-yourself"` is fine; when wrapping or forking a large
+  upstream project, use a dedicated file (such as `"./docs/photon-setup.md"`) so coding agents
+  reading the full file aren't sidetracked by upstream `Quick Start` instructions.
+- **Never instruct coding agents to clone your repository or an upstream repository**: Photon's
+  prompt already names the reviewed `photon-comm` mirror. Check `README.md`, `AGENTS.md`,
+  `CLAUDE.md`, and `.cursor/rules` for this too.
 - Keep `selfRun.envFile` consistent across `photon.jsonc`, `.gitignore`, the guide, and the start
   command. Document required secrets, how to generate any `generate` variables locally (e.g.
   `openssl rand -hex 32`), lockfile-based install/start commands, and `delivery.path` for webhooks.
