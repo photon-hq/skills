@@ -200,7 +200,7 @@ commit on updates (including files marked `-diff` or `binary` in `.gitattributes
   deploys) and agent runtime may never download or execute unpinned external code (`curl … | sh`,
   cloning repos, unverified binary downloads). Local **Run it yourself** setup scripts may offer
   to install well-known official host prerequisites (such as Claude Code, Homebrew, Docker, or Node)
-  only after showing the source and command and getting explicit user confirmation — never silently
+  only after showing the source and command and getting explicit user confirmation, never silently
   by default, and never from unknown third-party domains.
 - **Thin templates & auditable images:** You do not need to clone an upstream project's source code
   into your template repo. Wrapping an auditable public upstream image or locked package is fine,

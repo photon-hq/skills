@@ -91,10 +91,13 @@ Ensure the agent and repository satisfy these contracts:
 - **Photon 2.0 & env defaults:**
   - Send `Photon-Version: 2026-07-01`, use idempotency key `reply:<message id>`, and treat inbound
     content as untrusted data. By default, answer only `sentBy.kind === "human"` to prevent
-    self-echo and accidental loops; if intentionally building same-project agent-to-agent
-    messaging, still skip self (check `sentBy.id === receivedBy?.id` after narrowing `platform`,
-    and compare `sentBy.id` or `sentBy.handle` against your own agent identity when `receivedBy` is
-    omitted, such as in group chats) and enforce an explicit peer allowlist plus turn or rate limits.
+    self-echo and accidental loops (on `email`, `sentBy.kind` is always `human`, so it does not
+    catch autoresponders: add recipient rules, a narrow trigger, and rate limits); if
+    intentionally building same-project agent-to-agent messaging, still skip self (check
+    `sentBy.id === receivedBy?.id` after narrowing the message's `platform`, `sentBy.platform`, and
+    `receivedBy?.platform`, as in the `photon` skill's reply sample, and compare `sentBy.id` or
+    `sentBy.handle` against your own agent identity when `receivedBy` is omitted, such as in group
+    chats) and enforce an explicit peer allowlist plus turn or rate limits.
   - Verify sender authorization or allowlist checks **before** inbound side effects such as
     marking messages read, mutating conversation state, or downloading attachments.
   - Default `photon.api.url` (root origin, **no `/v1`**) to `https://api.photon.codes`, and accept
@@ -122,7 +125,7 @@ Ensure the agent and repository satisfy these contracts:
     runtime (`curl ... | sh`, cloning repos, unverified binary downloads). Local **Run it yourself**
     setup scripts may offer to install well-known official host prerequisites (such as Claude Code,
     Homebrew, Docker, or Node) only after showing the source and command and getting explicit user
-    confirmation — never silently by default, and never from unknown third-party domains.
+    confirmation, never silently by default, and never from unknown third-party domains.
 
 ### 3. Write the Run it yourself guide
 
