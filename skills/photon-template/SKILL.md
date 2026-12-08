@@ -92,12 +92,15 @@ Ensure the agent and repository satisfy these contracts:
   - Send `Photon-Version: 2026-07-01`, use idempotency key `reply:<message id>`, and treat inbound
     content as untrusted data. By default, answer only `sentBy.kind === "human"` to prevent
     self-echo and accidental loops (on `email`, `sentBy.kind` is always `human`, so it does not
-    catch autoresponders: add recipient rules, a narrow trigger, and rate limits); if
-    intentionally building same-project agent-to-agent messaging, still skip self (check
-    `sentBy.id === receivedBy?.id` after narrowing the message's `platform`, `sentBy.platform`, and
-    `receivedBy?.platform`, as in the `photon` skill's reply sample, and compare `sentBy.id` or
-    `sentBy.handle` against your own agent identity when `receivedBy` is omitted, such as in group
-    chats) and enforce an explicit peer allowlist plus turn or rate limits.
+    catch autoresponders: add recipient rules, a narrow trigger, and rate limits).
+  - If intentionally building same-project agent-to-agent messaging, still skip self: after
+    narrowing the message's `platform` and `sentBy.platform`, compare `sentBy.id` with
+    `receivedBy.id` when `receivedBy` is present (narrow its `platform` too), and `sentBy.id` or
+    `sentBy.handle` with your own agent's identity when `receivedBy` is omitted, such as in group
+    chats. Enforce an explicit peer allowlist plus turn or rate limits. When more than one of your
+    agents can answer the same message, put the answering agent's ID in the idempotency key (e.g.
+    `reply:<agent id>:<message id>`): keys are scoped to the project, so a second agent sending
+    `reply:<message id>` with its own `senderId` gets `422 IDEMPOTENCY_KEY_REUSED`.
   - Verify sender authorization or allowlist checks **before** inbound side effects such as
     marking messages read, mutating conversation state, or downloading attachments.
   - Default `photon.api.url` (root origin, **no `/v1`**) to `https://api.photon.codes`, and accept
