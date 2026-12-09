@@ -332,7 +332,7 @@ Real examples in `photon-comm`: [`eve-agent`](https://github.com/photon-comm/eve
 | `photon.project.secret` | Fresh project API key (`project:read`, `project:write`, `insights:write`). Required for **stream** online detection (`W_NO_PROJECT_SECRET` if omitted). Sensitive on Vercel. |
 | `photon.api.url` | API root origin **without `/v1`** (e.g. `https://api.photon.codes`). |
 | `photon.webhook.secret` | Webhook signing secret. **Required for all webhook templates (Vercel and Railway)** so Photon creates the webhook. Webhook only (`E_BINDING_NEEDS_WEBHOOK`). Sensitive on Vercel. |
-| `photon.owner.phones` | Shared line: paired handles (fails if nobody paired). Dedicated line or lineless channel: empty (`""` in `csv`, `[]` in `json`) = answer everyone. |
+| `photon.owner.phones` | Shared line: paired handles (fails if nobody paired). Dedicated line or lineless channel: empty (`""` in `csv`, `[]` in `json`), since Photon does not pair an owner handle beforehand. General-purpose assistants may answer everyone; privileged or personal agents should use runtime pairing or require explicit local owner configuration rather than silently dropping messages. |
 | `photon.line.number` | Dedicated line number, or first shared pairing's line. Refuses with `LINE_PENDING` while provisioning; fails on lineless channels. |
 | `photon.deployment.id` | Deployment ID (`pho_dpl_…`). |
 
@@ -397,8 +397,11 @@ yourself**. Omit `hosts` for **Run it yourself** only.
 
 ## Run it yourself
 
-- `selfRun.guide`: `./` path with optional `#anchor` (e.g. `"./README.md#run-it-yourself"`). Schema
-  accepts `https://`, **but the registry requires a local `./` file**. Defaults to `README.md`.
+- `selfRun.guide`: `./` path with optional `#anchor` (e.g. `"./README.md#run-it-yourself"` for a
+  standalone template, or a dedicated file like `"./docs/photon-setup.md"` when wrapping or forking
+  a large upstream project so coding agents reading the full file aren't sidetracked by upstream
+  `Quick Start` instructions). Schema accepts `https://`, **but the registry requires a local `./`
+  file**. Defaults to `README.md`.
 - `selfRun.envFile`: filename with no directory separator, `".env"` by default.
 
 ## Error and warning codes
