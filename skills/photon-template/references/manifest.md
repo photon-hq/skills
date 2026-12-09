@@ -30,6 +30,7 @@ variable, `hosts`, `hosts.vercel`, `hosts.railway`, and `selfRun`.
 - [Name, title, and artwork](#name-title-and-artwork)
 - [Template metadata](#template-metadata)
 - [Channels](#channels)
+- [First message](#first-message)
 - [Delivery](#delivery)
 - [Bindings](#bindings)
 - [Variables](#variables)
@@ -50,6 +51,7 @@ variable, `hosts`, `hosts.vercel`, `hosts.railway`, and `selfRun`.
 | `channels` | yes | Messaging apps the agent talks on |
 | `delivery` | yes | How messages arrive (`webhook` or `stream`) |
 | `icon`, `cover` | no | Icon and card artwork paths inside the repo (`cover` in `0.5.0+`; wait until the registry bumps past `0.4.1`) |
+| `firstMessage` | no | Message typed in for the person's first text to the agent (`0.6.0+`; wait until the registry's pinned checker is `0.6.0`+) |
 | `categories` | no | Search keywords (up to 5) |
 | `bindings` | no | Photon-provided values injected as env vars |
 | `vars` | no | User-supplied or Photon-generated env vars |
@@ -305,6 +307,15 @@ Real examples in `photon-comm`: [`eve-agent`](https://github.com/photon-comm/eve
   - `whatsapp_personal` is not enabled for every project yet.
 - **`whatsapp_business`**, **`telegram`**, **`sms`**, **`email`**: no extra fields; set up on the
   New project page before deploy.
+
+## First message
+
+- `firstMessage`: 1–160 chars. During setup, the code to scan and the **Send message** button open
+  the person's messaging app with it typed in, for their first text to the agent; without it, the
+  dashboard types in `Hi`. Keep it short, since a longer message makes a denser code to scan.
+  - Supported in `@photon-ai/template` `0.6.0+`, while the registry's pinned `0.4.1` still fails it
+    with `E_SCHEMA`. Don't set `firstMessage` until the registry's pinned checker is `0.6.0` or later
+    (the dashboard also still types in `Hi` until it reads this field).
 
 ## Delivery
 
