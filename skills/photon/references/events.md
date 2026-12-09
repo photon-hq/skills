@@ -114,9 +114,17 @@ export async function POST(request: Request): Promise<Response> {
   Never verify `JSON.stringify()` of a parsed object.
 - Pass the full `whsec_...` secret. The verifier rejects timestamps more than five minutes off: keep the
   server clock in sync.
-- Headers: `webhook-id` (the event's `id`, unchanged across retries; your dedup key), `webhook-timestamp`
-  (per attempt), `webhook-signature` (one or more `v1,<base64>`, HMAC-SHA256 over `id.timestamp.body`).
+- Headers: `webhook-id` (the event's `id`, unchanged across retries and independent of the rendered
+  **API version**; your dedup key), `webhook-timestamp` (per attempt), `webhook-signature` (one or more
+  `v1,<base64>`, HMAC-SHA256 over `id.timestamp.body`). Outbound webhooks carry `apiVersion` inside the
+  signed JSON event envelope and do not send a `Photon-Version` HTTP header.
   During a secret rotation Photon signs with both secrets, so either verifies.
+- Pin one exact `apiVersion` (`YYYY-MM-DD`, currently `2026-07-01`) on every webhook destination. A
+  destination's `apiVersion` cannot change while it is `enabled`; to change it in place while keeping the
+  destination ID and signing secret, disable the destination first (or disable it in the same PATCH request),
+  set the new supported `apiVersion`, and re-enable it after your receiver is ready (the destination receives
+  no events while disabled). When an API version is retired, Photon disables remaining destinations bound to
+  it rather than rebinding them automatically.
 - Don't disable verification to make a test pass.
 
 ### Acknowledge, retries and ordering
@@ -210,15 +218,17 @@ from the last saved cursor.
 
 Rules:
 
-- Register listeners before `connect()`. On **every** `connect`, emit `subscribe` once with the last
-  successfully processed cursor, and nothing else first: the server closes a connection that hasn't
-  subscribed within a few seconds (`subscribe_timeout`). Check that the acknowledgement's `apiVersion` is
-  the one you asked for. Use the default namespace; the project goes in `path`.
+- Register listeners before `connect()`. On **every** `connect`, emit `subscribe` once with both your
+  explicit **API version** (`apiVersion: "2026-07-01"`; always send it explicitly and never pass `latest`)
+  and the last successfully processed cursor, and nothing else first: the server closes a connection that
+  hasn't subscribed within a few seconds (`subscribe_timeout`). Check that the acknowledgement's `apiVersion`
+  is the one you asked for. Use the default namespace; the project goes in `path`. The `/v1` path governs
+  WebSocket framing only and is independent of the event payload `apiVersion`.
 - Cursors are opaque and can have gaps. If the last processed cursor is `42`, subscribe with `42`, not
   `43`. Never reset to `0` on reconnect. Store one cursor per project and per consumer, outside Git.
 - Process deliveries one at a time and save the cursor only after the handler succeeds. On a failure, stop
   before handling later deliveries and resume from the saved cursor. Redelivery happens, so handlers must
-  be idempotent.
+  be idempotent; event IDs do not depend on the API version.
 - Until the first event is handled and its cursor saved, there is no checkpoint: starting with `0`
   delivers only new events, and anything sent before the first acknowledgement is never delivered over
   the stream ([Client examples](https://photon.codes/docs/beta/api-reference/websocket/example.md#checkpointed-examples)).
@@ -233,6 +243,14 @@ Rules:
 - When `metadata.replyExpected` is true, `reply` submits the synchronous HTTP response for that event
   ([Replies](https://photon.codes/docs/beta/api-reference/websocket/replies.md)). It is not how an agent sends a message.
 
-Fatal errors close the connection: `protocol_violation` and `frame_too_large` need a code fix;
-`subscribe_timeout`, `slow_consumer`, `capacity`, `server_draining`, `upstream_unavailable` and `internal`
-are retryable through Socket.IO's reconnect.
+Fatal errors close the connection. Branch on `error.fatal`, `error.retryable`, `error.reason`,
+`error.supportedVersions`, and `error.retryAfterMs`:
+
+- **Do not retry blindly (fix code/version first)**: `protocol_violation` (including
+  `reason: "api_version_invalid"` for missing, malformed, alias, or unknown `apiVersion`, and
+  `reason: "api_version_retired"` for a retired `apiVersion`; both carry `supportedVersions` so you can
+  migrate to a supported API version) and `frame_too_large`.
+- **Retryable**: `upstream_unavailable` (including `reason: "api_version_unsupported"` when a valid API
+  version cannot temporarily be rendered by this server build; omits `supportedVersions` and carries
+  `retryAfterMs` for backoff), `subscribe_timeout`, `slow_consumer`, `capacity`, `server_draining`, and
+  `internal`.

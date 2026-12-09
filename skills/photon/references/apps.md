@@ -87,3 +87,21 @@ An App can also be described by a manifest on its own domain instead of being re
 - Scope selects projects, not channels; filtering channels in your backend happens after data arrives.
 - Suspend, resume, uninstall, disable and retire are separate actions. There is no uninstall webhook: when
   Photon rejects an installation's credentials, mark the connection disconnected and stop using them.
+
+## API version and event delivery
+
+- Every App owns one explicit event **API version** (`YYYY-MM-DD`, for example `2026-07-01`) declared in its
+  App settings or manifest. When the App updates its API version to a supported non-retired version, Photon
+  applies the change in place across existing installations without requiring customer admins to re-approve
+  the App (installation IDs and webhook signing secrets are preserved).
+- Check `eventDelivery` on `GET /v1/organizations/{organizationId}/installations` or
+  `GET /v1/organizations/{organizationId}/installations/{installationId}`: `"deliverable"` means the
+  organization approved an event subscription and at least one approved event type can be delivered
+  (approved event types ∩ installation permissions ∩ the App's API version is non-empty), `"undeliverable"`
+  means the organization approved an event subscription but none of its approved event types can be
+  delivered (that intersection is empty, requiring an organization admin to approve an App update or restore
+  permissions; API version retirement shows on the destination's delivery state instead), and `null` means
+  the organization has not approved an event subscription for this installation.
+- HTTP calls made by your App backend (including `POST /v1/installation-requests`,
+  `POST /v1/installation-requests/redeem`, `GET /v1/organizations/current`, `GET /v1/installations/current`,
+  and project API calls) must still send `Photon-Version` pinned to the exact API version your code expects.

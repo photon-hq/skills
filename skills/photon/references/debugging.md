@@ -37,8 +37,12 @@ Quote the `requestId` when the user contacts support@photon.codes.
 
 - The URL is public HTTPS, doesn't redirect, and isn't localhost or a private address.
 - The destination is `enabled` (`photon project webhook list --json`) and subscribed to
-  `message.received` on the API version the code expects. After 20 failed attempts or four days, or one
-  `410`, Photon disables it.
+  `message.received` on the **API version** the code expects. After 20 failed attempts or four days, one
+  `410`, or retirement of its pinned API version, Photon disables the destination (for App destinations,
+  retirement sets the destination's delivery state to `api_version_retired`). For Photon Apps, also check
+  `eventDelivery` on `GET /v1/organizations/{organizationId}/installations/{installationId}`
+  (`"undeliverable"` means approved event types ∩ installation permissions ∩ the App's API version is empty,
+  so an organization admin must approve an App update or restore permissions).
 - Verification uses the raw body and this destination's own `whsec_` secret, and the server clock is in
   sync. A `400` from your own verifier shows in Event Deliveries.
 - A firewall in front of the route allows Photon's addresses (`listWebhookEgressAddresses`).
@@ -93,7 +97,9 @@ first, direct conversations only, no groups): they decide what the agent can do 
 | `TELEGRAM_BOT_ALREADY_CONNECTED` | 409 | One bot per project | Disconnect the old one only with a yes |
 | `WHATSAPP_PERSONAL_NOT_AVAILABLE` | 403 | Personal WhatsApp isn't released | Use WhatsApp Business |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | One key used for a different request | Use a new key for a new logical change |
-| `INVALID_API_VERSION` | 400 | Missing or wrong `Photon-Version` | Send `2026-07-01` |
+| `INVALID_API_VERSION` | 400 | Missing, malformed, duplicate, alias (`latest`), or unsupported `Photon-Version` | Read `supportedVersions` in the error body, pin an exact `YYYY-MM-DD` API version (for example `2026-07-01`), and remove any `X-Photon-Version` header |
+| `RETIRED_API_VERSION` | 410 | Pinned `Photon-Version` has been retired | Stop retrying; read `supportedVersions`, migrate to a supported API version, and test before redeploying |
+| `UPSTREAM_FAILURE` | 502 | Upstream or response version-conversion failure (after a write, do not blindly repeat without checking state or reusing the idempotency key) | Inspect `requestId`, check resource state before retrying, and quote `requestId` if reporting |
 | `INSUFFICIENT_SCOPE` | 403 | An OAuth token lacks the scope | Request the scope in the sign-in |
 
 All codes: [Problem catalog](https://photon.codes/docs/beta/api-reference/problems/catalog.md).
