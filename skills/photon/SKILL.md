@@ -105,9 +105,9 @@ IDs (`getCurrentOrganization`, `listProjects`, `sendMessage`, ...). Details: [cl
 
 Every credential goes in `Authorization: Bearer`. A project API key works only under
 `/v1/projects/{projectId}` for its own project. Project API key permissions are `project:read`,
-`project:write`, `platforms:read`, `platforms:write`, `events:read`, `events:write`, `messages:read` and
-`calls:read`. Give a key only what it needs: an agent that receives and replies needs `project:read` and
-`project:write`.
+`project:write`, `project:read_usage`, `project:read_billing`, `platforms:read`, `platforms:write`,
+`insights:read`, `insights:write`, `messages:read` and `calls:read`. Give a key only what it needs: an
+agent that receives and replies needs `project:read` and `project:write`.
 
 Never put an app's project key in `PHOTON_API_TOKEN`: the CLI reads that variable and would use the key
 instead of the person's sign-in. If you find a key in a tracked file, tell the user it is exposed and must
