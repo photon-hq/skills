@@ -74,9 +74,12 @@ Tools by job (all on the hosted server):
 | Lines and numbers | `getProjectImessagePlatform`, `listSharedLineAssignments`, `createSharedLineAssignment`, `provisionImessageDedicatedLine`, `purchaseSmsNumber`, `listResources`, `getResource`, `releaseResource`, `listOperations`, `getOperation` |
 | Other channels | `connectEmailDomain`, `connectTelegramBot`, `createWhatsappVoipSender`, `getWhatsappBusinessAccount` |
 | 10DLC | `listTenDlcBrands`, `createTenDlcBrand`, `triggerTenDlcBrandOtp`, `getTenDlcCampaignFees`, `listTenDlcCampaignUseCases`, `listTenDlcCampaigns`, `getTenDlcCampaign`, `createTenDlcCampaign`, `resubmitTenDlcCampaign`, `getSmsLineCampaignAssignment`, `assignSmsLineCampaign` |
-| Webhooks (existing) | `listWebhookDestinations`, `getWebhookDestination`, `updateWebhookDestination`, `deleteWebhookDestination`, `listWebhookEventTypes`, `listWebhookEgressAddresses` |
+| Webhooks (existing) | `listWebhookDestinations`, `getWebhookDestination`, `updateWebhookDestination`, `deleteWebhookDestination`, `listWebhookEgressAddresses` |
 | Debugging | `listDeveloperTraces` (filter by `requestId`), `getDeveloperTrace`, `listDeveloperOtelLogs`, `queryMessageMetrics` |
 | Billing (read) | `getBillingOverview`, `listBillingPlans`, `previewProjectChange`, `getOrganizationBillingOverview` |
+
+Use the [public event catalog](events.md#event-catalog) to list event types and fetch their schemas.
+These requests need neither MCP nor credentials.
 
 Not on MCP (hosted or local). Route these elsewhere:
 

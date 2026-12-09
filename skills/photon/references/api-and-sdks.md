@@ -328,8 +328,8 @@ MCP has no attachment tools; the CLI has no message commands.
 A message's `status` is `received` (inbound), then for outbound `dispatched`, `accepted`, `delivered` or
 `failed`. A failed message carries `failure` with a `code` and `message`. Read it with `getMessage` or
 `listMessages` (both need `project:read`). The documented webhook event is `message.received`; list the
-live catalog with `photon project webhook event-type list` before relying on any other event. Debugging a
-message that didn't arrive: [debugging.md](debugging.md).
+types in the [public event catalog](events.md#event-catalog) before relying on any other event.
+Debugging a message that didn't arrive: [debugging.md](debugging.md).
 
 ## Pagination
 
