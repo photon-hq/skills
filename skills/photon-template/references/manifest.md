@@ -310,7 +310,7 @@ Real examples in `photon-comm`: [`eve-agent`](https://github.com/photon-comm/eve
 
 ## Starter message
 
-- `starterMessage`: 1–160 chars, one message for every channel. During setup on `imessage`,
+- `starterMessage`: 1–160 chars, not only spaces, one message for every channel. During setup on `imessage`,
   `whatsapp_personal`, and `sms`, the code to scan and the **Send message** button open the
   person's messaging app with it typed in, ready to edit and send as their first text to the agent;
   without it, the dashboard types in `Hi`. Other channels type nothing in. Setup waits for the
