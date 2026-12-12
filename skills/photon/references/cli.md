@@ -214,9 +214,11 @@ photon operation replay <local-id> --yes --json    # finish or re-read the same 
 
 Never replay a purchase, assignment or resource change. Tell the person to complete it in the dashboard.
 
-If a creation command's secret output never reached the file, look for its record with
+For an agent-permitted API-key, webhook-destination or voice-outbound creation whose secret output never
+reached the file, look for its record with
 `photon operation list --status awaiting-output-ack --json`. Its replay prints the secret again, under
 `result`: pipe it into the same `store-secret.mjs` command (the script reads `result.<field>` too).
+OAuth client secret creation and every other person-only operation are recovered by the person.
 A Voice outbound replay can answer `password: null` (the script then writes nothing): the change was made
 but the password can't be shown again, so the person rotates with a new idempotency key, after asking.
 Without a record, the person revokes or rotates it and makes a new one, after asking. With `PHOTON_API_TOKEN` there is no
