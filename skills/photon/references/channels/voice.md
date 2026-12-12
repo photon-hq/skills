@@ -21,10 +21,10 @@ Part of the Photon 2.0 skill. The overview of every channel, with costs, is in [
   through `--sip-password-file -` on stdin, never on the command line. Editing a profile affects new calls
   on every line that uses it: ask first. On a profile with assigned lines the command needs `--yes`, which
   you pass only after that yes. The hosted MCP server can't set the inbound destination.
-- Outbound calling: `outbound enable <profile>` and `outbound rotate <profile>` print the SIP `password`
-  once. Use the profile the line uses (from `voice assignment view`), not `default` unless that is it.
-  Check the env file first (`store-secret.mjs --check --file .env.local`), then, after a yes, pipe the
-  password into it, never into chat:
+- Outbound calling: `outbound enable <profile>` prints the SIP `password` once. Use the profile the line
+  uses (from `voice assignment view`), not `default` unless that is it. Check the env file first
+  (`store-secret.mjs --check --file .env.local`), then, after a yes, pipe the password into it, never into
+  chat. The person runs `outbound rotate <profile>` when a password must be replaced.
 
   ```sh
   set -o pipefail
@@ -34,5 +34,5 @@ Part of the Photon 2.0 skill. The overview of every channel, with costs, is in [
 
   If the password belongs in the voice provider's dashboard, the person copies it from that file; don't
   print it. A lost password can't be recovered, and a replay can answer `password: null`: rotate with a
-  new idempotency key (ask first; [cli.md](../cli.md#recoverable-operations)).
+  new idempotency key in the dashboard or CLI (the person performs the rotation).
 - A saved destination doesn't prove a working call: verify audio both ways with a real call.

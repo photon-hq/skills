@@ -66,6 +66,6 @@ Rules for an agent:
   findings in its review history (`listTenDlcCampaignReviewHistory`). Fix every finding, including pages
   outside Photon, before resubmitting, because each resubmission is charged.
   [Rejection codes](https://photon.codes/docs/beta/messaging/sms/10dlc/rejection-codes.md)
-- **Assign.** Once the campaign is ready, attach it to each sending number (`assignSmsLineCampaign` with the
-  `campaignId`, the assignment's current `expectedVersion` from `getSmsLineCampaignAssignment`, and an
-  idempotency key). Provisioning runs in the background; check it before the first send.
+- **Assign.** Once the campaign is ready, the person attaches it to each sending number in the dashboard
+  after checking the campaign and number. Provisioning runs in the background; check it before the first
+  send. The agent never calls `assignSmsLineCampaign`.

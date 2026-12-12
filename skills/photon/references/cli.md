@@ -212,12 +212,14 @@ photon operation view <local-id> --json
 photon operation replay <local-id> --yes --json    # finish or re-read the same operation
 ```
 
-If a secret-producing command's output never reached the file, look for its record with
+Never replay a purchase, assignment or resource change. Tell the person to complete it in the dashboard.
+
+If a creation command's secret output never reached the file, look for its record with
 `photon operation list --status awaiting-output-ack --json`. Its replay prints the secret again, under
 `result`: pipe it into the same `store-secret.mjs` command (the script reads `result.<field>` too).
 A Voice outbound replay can answer `password: null` (the script then writes nothing): the change was made
-but the password can't be shown again, so rotate with a new idempotency key, after asking. Without a
-record the secret is gone: revoke or rotate it and make a new one, after asking. With `PHOTON_API_TOKEN` there is no
+but the password can't be shown again, so the person rotates with a new idempotency key, after asking.
+Without a record, the person revokes or rotates it and makes a new one, after asking. With `PHOTON_API_TOKEN` there is no
 journal: pass your own `--idempotency-key` on every write that takes one, keep it until the result is
 known, and repeat a failed write with the same key and input.
 

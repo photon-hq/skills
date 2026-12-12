@@ -124,7 +124,7 @@ text first, after the assignment exists.
    create an email assignment.
 4. Record `assignedPhoneNumber`: the number the user texts, and the agent's handle for them.
 
-Errors: `SHARED_LINE_CAP_EXCEEDED` (every seat used: tell the user; release or upgrade only with a yes),
+Errors: `SHARED_LINE_CAP_EXCEEDED` (every seat used: tell the user; the person releases a seat or upgrades),
 `SHARED_LINE_POOL_EXHAUSTED` (no line free now; report it), `ASSIGNMENT_EXISTS` (list again, use it).
 
 **Dedicated mode.** List lines, every page: `photon project platform imessage list --project <id> --json`.
@@ -175,7 +175,10 @@ photon operation replay <local-id> --yes --json \
   | node <this skill>/scripts/store-secret.mjs --field secret --key PHOTON_API_KEY --file .env.local
 ```
 
-Without such a record the secret is gone: revoke that key by its ID and create another (ask again).
+Replay only this previously approved API-key creation. Never replay a purchase, assignment, resource
+change or rotation. The person performs any revoke or replacement in the dashboard.
+
+Without such a record the secret is gone: the person revokes that key by its ID and creates another (ask again).
 
 If the user would rather create the key themselves, give them
 `https://app.beta.photon.codes/project/api-keys/new?name=imessage-agent&expiry=90&permissions=project:read,project:write`,
@@ -211,7 +214,9 @@ client for the language (TypeScript: `@photon-ai/api` and `socket.io-client`).
 The agent must:
 
 1. Read `PHOTON_PROJECT_ID` and `PHOTON_API_KEY` from the environment and fail clearly when one is missing.
-2. Take the message from each `message.received` event's `data.object`.
+2. Take the message from each `message.received` event's `data.object` only after the static project,
+   channel, sender and recipient allowlist passes. Drop or quarantine unknown events before any model or
+   tool sees their content.
 3. Answer only a message that is on `imessage`, sent by a human (`sentBy.kind === "human"`), received by
    the agent (`receivedBy.kind === "agent"` and `receivedBy.handle === PHOTON_AGENT_HANDLE`), in a direct
    space (`space.kind === "direct"`), with plain text, and in shared mode from `PHOTON_TEST_SENDER`

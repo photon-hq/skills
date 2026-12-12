@@ -62,7 +62,7 @@ Ask the user first: a destination is a change, and its `whsec_...` signing secre
 4. Check it with `photon project webhook list --project <id> --json` (the destination is `enabled`).
 
 If the destination was created but the secret never reached the file, replay its record
-([cli.md](cli.md#recoverable-operations)); without one, rotate the secret (ask first) and store the new one.
+([cli.md](cli.md#recoverable-operations)); without one, the person rotates the secret and stores the new one.
 
 The dashboard's project **Webhooks** page does the same; the person copies the secret into the server's
 secret store themselves. The API also has
@@ -94,6 +94,8 @@ if (!secret) throw new Error("PHOTON_WEBHOOK_SECRET is required");
 // Your durable store: save the event ID and its queued work in one transaction,
 // and treat an ID you already saved as done.
 declare function saveOnce(eventId: string, event: unknown): Promise<void>;
+declare function isAllowedMessageEvent(event: any): boolean;
+declare function quarantineEvent(event: unknown): Promise<void>;
 
 export async function POST(request: Request): Promise<Response> {
   const rawBody = await request.text(); // the body exactly as it arrived
@@ -104,6 +106,10 @@ export async function POST(request: Request): Promise<Response> {
     throw error;
   }
   const event: unknown = JSON.parse(rawBody);
+  if ((event as any)?.type === "message.received" && !isAllowedMessageEvent(event)) {
+    await quarantineEvent(event); // never enqueue unknown senders for a model or tool
+    return new Response(null, { status: 204 });
+  }
   // Return 503 instead if you can't store it right now, so Photon retries.
   await saveOnce(request.headers.get("webhook-id") ?? "", event);
   return new Response(null, { status: 204 });
@@ -134,11 +140,11 @@ export async function POST(request: Request): Promise<Response> {
 - Failed deliveries show under API Activities,
   [Event Deliveries](https://app.beta.photon.codes/project/activity/events). The API's
   `retryWebhookDelivery` (with the `eventId`) asks for an immediate attempt of a delivery still waiting.
-- Rotating the signing secret (`photon project webhook rotate-secret`, ask first) prints the new one once:
-  pipe it into `store-secret.mjs` like `create`. The old secret keeps working for `--overlap-seconds`
-  (default 86400). A running receiver keeps the secret it started with: put the new one in the deployed
-  secret store and restart or redeploy the receiver before the overlap ends, or its deliveries fail with
-  `400` and are not retried.
+- The person rotates the signing secret in the dashboard or with `photon project webhook rotate-secret`.
+  The command prints the new one once. The old secret keeps working for `--overlap-seconds` (default
+  86400). A running receiver keeps the secret it started with: put the new one in the deployed secret
+  store and restart or redeploy the receiver before the overlap ends, or its deliveries fail with `400`
+  and are not retried. The agent must not run or replay a rotation.
 
 ## WebSocket stream (Socket.IO)
 
@@ -162,6 +168,8 @@ let cursor = await loadCursor(); // your storage; 0 on first run starts with new
 let epoch = 0;   // bumped to drop queued work after a failure or disconnect
 let pending = 0;
 let queue = Promise.resolve();
+declare function isAllowedMessageEvent(event: any): boolean;
+declare function quarantineEvent(event: unknown): Promise<void>;
 
 const socket = io("https://api.photon.codes", {
   path: `/v1/projects/${process.env.PHOTON_PROJECT_ID}/events/ws`,
@@ -188,6 +196,12 @@ socket.on("delivery", (event, { seq }) => {
   }
   queue = queue.then(async () => {
     if (generation !== epoch || seq <= cursor) return; // dropped, or replayed after a reconnect
+    if (event?.type === "message.received" && !isAllowedMessageEvent(event)) {
+      await quarantineEvent(event); // never pass unknown senders to a model or tool
+      await saveCursor(seq);
+      cursor = seq;
+      return;
+    }
     await handleEvent(event);    // your idempotent handler
     await saveCursor(seq);       // persist before advancing
     cursor = seq;
@@ -204,7 +218,7 @@ socket.on("connect_error", (error) => console.error(error.message));
 socket.connect();
 ```
 
-`loadCursor`, `saveCursor` and `handleEvent` are yours. This is the docs' Node.js example with the cursor
+`loadCursor`, `saveCursor`, `handleEvent`, `isAllowedMessageEvent` and `quarantineEvent` are yours. This is the docs' Node.js example with the cursor
 saved: at most 128 deliveries wait, and a failure or a full queue drops all queued work and reconnects
 from the last saved cursor.
 
@@ -219,6 +233,8 @@ Rules:
 - Process deliveries one at a time and save the cursor only after the handler succeeds. On a failure, stop
   before handling later deliveries and resume from the saved cursor. Redelivery happens, so handlers must
   be idempotent.
+- `isAllowedMessageEvent` must compare a static project, channel, sender and recipient allowlist before
+  `handleEvent` can call a model or tool. Quarantine unknown events without interpreting their content.
 - Until the first event is handled and its cursor saved, there is no checkpoint: starting with `0`
   delivers only new events, and anything sent before the first acknowledgement is never delivered over
   the stream ([Client examples](https://photon.codes/docs/beta/api-reference/websocket/example.md#checkpointed-examples)).

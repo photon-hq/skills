@@ -79,9 +79,9 @@ first, direct conversations only, no groups): they decide what the agent can do 
 | Code | Status | Meaning | Do |
 | --- | --- | --- | --- |
 | `SHARED_LINE_INBOUND_REQUIRED` | 403 | The person hasn't texted the shared line since their assignment | Ask them to send a message first |
-| `SHARED_LINE_NOT_ASSIGNED` | 403 | No active assignment for that person on this line | Check `assignment list`; create one only with a yes |
+| `SHARED_LINE_NOT_ASSIGNED` | 403 | No active assignment for that person on this line | Check `assignment list`; the person creates it in the dashboard |
 | `SHARED_LINE_GROUP_UNSUPPORTED` | 422 | Shared lines don't do groups | Use a direct space, or a dedicated line |
-| `SHARED_LINE_CAP_EXCEEDED` | 409 | Every assignment seat is used | Tell the user: release one or upgrade, with a yes |
+| `SHARED_LINE_CAP_EXCEEDED` | 409 | Every assignment seat is used | Tell the user: the person releases one or upgrades |
 | `SHARED_LINE_POOL_EXHAUSTED` | 503 | No shared line free right now | Report it; the error says whether a retry can work |
 | `SENDER_NOT_SENDABLE` | 409 | The sending line can't send now (for example iMessage not registered on a dedicated number) | Check the line's health; pick another line |
 | `SPACE_NOT_SENDABLE` | 409 | The conversation can't take a send | Check the space and the channel's rules |

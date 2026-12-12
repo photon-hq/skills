@@ -79,8 +79,8 @@ sign-in, adding a payment card, Meta's WhatsApp signup, a 10DLC brand's code) ha
 | Send, list or read messages; typing; read receipts | **No** | Yes | Yes |
 | Start a conversation (users and spaces) | No | Yes | Yes |
 | Upload or download attachments | No | **No** | Yes |
-| Create, list or revoke project API keys | Yes | **No** | Account service key only |
-| Create a webhook destination, rotate its secret | Yes | **No** (list, view, edit, delete only) | Yes |
+| Create or list project API keys; revoke one | Yes for create/list; person-only revoke | **No** | Account service key only |
+| Create a webhook destination; rotate its secret | Yes for create with approval; person-only rotation | **No** (list and view only) | Yes for create; person-only rotation |
 | Retry a failed webhook delivery | No | No | Yes (`retryWebhookDelivery`) |
 | Buy an SMS number or dedicated line, assign a shared line | Person-only | Person-only | Person-only |
 | 10DLC brands and campaigns | **No** | Person-only | Person-only |
@@ -111,14 +111,15 @@ agent that receives and replies needs `project:read` and `project:write`.
 
 Never put an app's project key in `PHOTON_API_TOKEN`: the CLI reads that variable and would use the key
 instead of the person's sign-in. If you find a key in a tracked file, tell the user it is exposed and must
-be replaced (create the new key, deploy it, then revoke the old one).
+be replaced by the person (create the new key, deploy it, then revoke the old one).
 
 ## Secrets the CLI prints once
 
-`photon project api-key create`, `photon project webhook create` and `rotate-secret`,
-`photon project platform voice profile outbound enable` and `rotate`, `photon org oauth-client secret
-create` and `rotate`, and the replay of any of them, print a secret exactly once on stdout. You may run
-these yourself, but only after the user says yes to that exact key or destination, and only like this.
+`photon project api-key create`, `photon project webhook create`,
+`photon project platform voice profile outbound enable`, and `photon org oauth-client secret create`
+print a secret exactly once on stdout. The agent may run one of these creation commands only after the
+user says yes to that exact key or destination, and only like this. Secret rotation commands and their
+replays are person-run only; the agent must not run them.
 Check the env file first, so a refusal doesn't cost the secret:
 
 ```sh
