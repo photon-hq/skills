@@ -221,7 +221,8 @@ A Voice outbound replay can answer `password: null` (the script then writes noth
 but the password can't be shown again, so the person rotates with a new idempotency key, after asking.
 Without a record, the person revokes or rotates it and makes a new one, after asking. With `PHOTON_API_TOKEN` there is no
 journal: pass your own `--idempotency-key` on every write that takes one, keep it until the result is
-known, and repeat a failed write with the same key and input.
+known, and repeat a failed write with the same key and input only for a write the agent is allowed to
+perform. Never retry a person-only purchase, assignment or resource change; the person handles it.
 
 ## JSON output, errors and exit codes
 

@@ -115,11 +115,11 @@ be replaced by the person (create the new key, deploy it, then revoke the old on
 
 ## Secrets the CLI prints once
 
-`photon project api-key create`, `photon project webhook create`,
-`photon project platform voice profile outbound enable`, and `photon org oauth-client secret create`
-print a secret exactly once on stdout. The agent may run one of these creation commands only after the
-user says yes to that exact key or destination, and only like this. Secret rotation commands and their
-replays are person-run only; the agent must not run them.
+`photon project api-key create`, `photon project webhook create`, and
+`photon project platform voice profile outbound enable` print a secret exactly once on stdout. The agent
+may run one of these creation commands only after the user says yes to that exact key or destination, and
+only like this. OAuth client secret creation, secret rotation commands and their replays are person-run
+only; the agent must not run them.
 Check the env file first, so a refusal doesn't cost the secret:
 
 ```sh

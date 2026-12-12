@@ -224,8 +224,8 @@ The agent must:
    In shared mode the list contains `PHOTON_TEST_SENDER` (`sentBy.handle`; compare an email
    case-insensitively). In dedicated mode configure an explicit `PHOTON_ALLOWED_SENDERS` list. Never treat
    anyone who texts a dedicated line as allowed. This keeps a test agent from answering strangers; say so
-   in the report, because anyone else the user adds later needs both their own assignment and an update to
-   this allowlist.
+   in the report, because anyone else the user adds later needs a new shared-mode assignment when applicable
+   and an update to this allowlist.
 4. Reply once with `sendMessage`, reusing `space.id`, `receivedBy.id` and `id`, with the idempotency key
    `reply:<message id>` ([api-and-sdks.md](api-and-sdks.md#reply-to-a-message)). The minimal reply:
    `Photon is connected. You said: <message>`.

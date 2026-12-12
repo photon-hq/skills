@@ -124,6 +124,9 @@ export async function POST(request: Request): Promise<Response> {
   (per attempt), `webhook-signature` (one or more `v1,<base64>`, HMAC-SHA256 over `id.timestamp.body`).
   During a secret rotation Photon signs with both secrets, so either verifies.
 - Don't disable verification to make a test pass.
+- The worker that reads the durable store must run `isAllowedMessageEvent` again before any model or tool
+  handles a queued `message.received`, including events saved before this filter was deployed. Quarantine
+  older queued events that fail the allowlist and do not drain them into the model.
 
 ### Acknowledge, retries and ordering
 
