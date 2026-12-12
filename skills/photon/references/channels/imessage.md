@@ -14,7 +14,7 @@ The full setup of an iMessage agent is [first-agent.md](../first-agent.md).
   number or iMessage email to an agent number from the shared pool. The person must text first: a shared
   line can't send an unsolicited first message, sends only in direct conversations (no groups), and only
   to someone who has messaged it since their assignment. The assignment's `optIn.state` is `pending` until
-  they text, then `received`. An assignment uses plan capacity, so ask first.
+  they text, then `received`. An assignment uses plan capacity, so it stays person-only.
   - The person creates the assignment in the dashboard. The agent may inspect an existing assignment but
     never creates or releases one.
   - An iMessage email handle: the dashboard's iMessage page

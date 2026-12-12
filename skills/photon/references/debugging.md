@@ -1,7 +1,8 @@
 # Debugging delivery
 
 Diagnose before you change anything. Creating assignments, buying lines, rotating keys or recreating a
-webhook are not fixes to try: each needs the user's yes, and most hide the real cause.
+webhook are not fixes to try: purchases, assignments, rotations and deleting the old webhook are
+person-only, a new webhook needs the user's yes, and most hide the real cause.
 
 ## Where to look
 
@@ -90,7 +91,7 @@ first, direct conversations only, no groups): they decide what the agent can do 
 | `UNSUPPORTED_CONTENT` | 422 | The channel doesn't take that content type | Send something the channel supports |
 | `OPERATION_UNAVAILABLE` | 422 | The channel doesn't offer the operation (for example typing) | Skip it on that channel |
 | `ENTITLEMENT_REQUIRED` | 402 | Needs a plan or a payment card (`card_required`) | Tell the user; they add the card or change the plan |
-| `TELEGRAM_BOT_ALREADY_CONNECTED` | 409 | One bot per project | Disconnect the old one only with a yes |
+| `TELEGRAM_BOT_ALREADY_CONNECTED` | 409 | One bot per project | The person disconnects the old bot in the dashboard |
 | `WHATSAPP_PERSONAL_NOT_AVAILABLE` | 403 | Personal WhatsApp isn't released | Use WhatsApp Business |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | One key used for a different request | Use a new key for a new logical change |
 | `INVALID_API_VERSION` | 400 | Missing or wrong `Photon-Version` | Send `2026-07-01` |

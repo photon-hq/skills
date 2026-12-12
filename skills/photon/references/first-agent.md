@@ -2,8 +2,8 @@
 
 The end-to-end job: a person texts the agent's number, the agent receives the message, and the person
 gets a reply. Do the setup yourself; don't hand the user a tutorial. Ask only when the user's input is
-really needed (which organization or project, the test sender's handle, approving the sign-in, any yes
-for a purchase, key or send). If the user only asked to sign in, stop after step 3; if they asked only to
+really needed (which organization or project, the test sender's handle, approving the sign-in, any
+person-only dashboard step such as purchases or assignments, or a yes for a key, webhook or send). If the user only asked to sign in, stop after step 3; if they asked only to
 pick or link a project, stop after step 4. "Set up Photon" means all ten steps.
 
 This page uses iMessage, the channel most users start with. For another channel, swap step 5 for that
@@ -38,8 +38,9 @@ scripts, whether `PHOTON_API_TOKEN` is set, and whether the client already has a
 - A Photon 1.0 integration (see [migrate-from-1.md](migrate-from-1.md)): don't change it. Ask whether to
   build the 2.0 agent in a separate child folder or stop.
 
-If the user needs to approve one plan up front, present it once now, listing what you will install,
-create and what (if anything) costs money, then run it without asking again for the steps it named.
+If the user needs to approve one plan up front, present it once now, listing what you will install or
+create and which paid or person-only steps the person will run in the dashboard, then run the
+agent-permitted steps without asking again for what the plan named.
 
 ## 2. Install or update Photon CLI 3
 

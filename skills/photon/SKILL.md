@@ -83,7 +83,7 @@ sign-in, adding a payment card, Meta's WhatsApp signup, a 10DLC brand's code) ha
 | Create a webhook destination; rotate its secret | Yes for create with approval; person-only rotation | **No** (list and view only) | Yes for create; person-only rotation |
 | Retry a failed webhook delivery | No | No | Yes (`retryWebhookDelivery`) |
 | Buy an SMS number or dedicated line, assign a shared line | Person-only | Person-only | Person-only |
-| 10DLC brands and campaigns | **No** | Person-only | Person-only |
+| 10DLC brands and campaigns | Reads only (3.5+: `list`, `view`, `review-history`, `use-case list`); person-only writes | Reads only; person-only writes | Person-only |
 | Voice: inbound SIP destination, outbound SIP credentials | Yes | **No** (profiles and line assignments only) | Yes |
 | Developer logs, traces, message metrics SQL | No | Yes | Metrics SQL only |
 | Change a plan, payment method, members, SSO, OAuth clients | Person-only | **No** (billing reads only) | Person-only; prefer the dashboard |
@@ -134,7 +134,7 @@ photon project api-key create --project <pho_prj_...> --name my-agent \
 [scripts/store-secret.mjs](scripts/store-secret.mjs) reads the JSON on stdin, writes `KEY=value` into the
 env file with mode 0600, refuses a symbolic link or a file Git tracks or doesn't ignore, and prints only
 `stored KEY in FILE`. Its fields: `secret` (API key), `signingSecret` (webhook), `password` (voice
-outbound), `value` (OAuth client secret). Never print, echo, `cat`, log or paste a secret, never pass one
+outbound), `value` (OAuth client secret, person-run only). Never print, echo, `cat`, log or paste a secret, never pass one
 on a command line, and never read the env file back in a way that shows it. If the pipe failed after the
 key was created, recover with the operation journal ([cli.md](references/cli.md#recoverable-operations)).
 If the user prefers to create a key in the dashboard, send them to
@@ -150,8 +150,8 @@ into the env file themselves, never into chat.
   a read-only reference for that review.
 - The agent must never delete, release, disconnect, revoke, rotate or cancel a Photon resource or
   operation. It may explain the exact person-run dashboard or CLI step, but it must not run that step.
-- Get an explicit yes before the agent sends any message (tests included) or creates a project key or
-  webhook. Say what changes and in which project. A yes covers only what you described.
+- Get an explicit yes before the agent sends any message (tests included), creates a project key or webhook,
+  or configures a voice profile. Say what changes and in which project. A yes covers only what you described.
 - Keep approval on for every MCP or API write. `CONFIRMATION_REQUIRED` means nothing changed and does not
   grant permission.
 - Never invent business details (a company name, website, EIN, opt-in flow) for a 10DLC brand or campaign,
@@ -180,8 +180,8 @@ into the env file themselves, never into chat.
 - Reply with the incoming message's `space.id`, `receivedBy.id` and `id` as `spaceId`, `senderId` and
   `parentMessageId`, and the key `reply:<incoming message id>`.
 - **MCP writes are not safely retryable.** The MCP server makes a new idempotency key for every tool call,
-  so calling a write tool again after a timeout or an unclear result can send or buy twice. Read the state
-  first (`listMessages`, `listResources`, `listOperations`), then decide.
+  so calling a write tool again after a timeout or an unclear result can send or create twice. Read the state
+  first (`listMessages`, `listUsers`, `listSpaces`), then decide.
 - A saved configuration or an accepted request is not the finish line: verify with a real message or call.
 
 ## Errors
@@ -192,11 +192,11 @@ into the env file themselves, never into chat.
 | `PROJECT_NOT_SELECTED`, `ORGANIZATION_NOT_SELECTED` (exit 2) | No project or organization named | Pass `--project`, or `photon org list --json` then `--org` |
 | `AUTH_ENVIRONMENT_KEY_SET` (exit 2) | `PHOTON_API_TOKEN` is set | Ask before unsetting it; the CLI is using that key |
 | `LEGACY_COMMAND`, `LEGACY_TOKEN` (exit 2) | A 1.0 command or 1.0 credential | Don't follow its `next` step here; see [migrate-from-1.md](references/migrate-from-1.md) |
-| `CONFIRMATION_REQUIRED` (exit 2) | Needs `--yes` | Ask the user; nothing changed |
+| `CONFIRMATION_REQUIRED` (exit 2) | Needs `--yes` | Nothing changed; hand person-only actions to the user, or ask before passing `--yes` on an agent-permitted write |
 | HTTP `401` / `403` | Bad or expired key / wrong project, permission or scope | Check the key's project and permissions |
 | `400 INVALID_API_VERSION` | Missing or wrong `Photon-Version` | Send `2026-07-01` |
 | `400 IDEMPOTENCY_KEY_REQUIRED` | A write without a key | Add one key per logical change |
-| `402 ENTITLEMENT_REQUIRED` | Plan or payment card needed | Tell the user; don't buy a plan on your own |
+| `402 ENTITLEMENT_REQUIRED` | Plan or payment card needed | Tell the user; the person adds the card or changes the plan in the dashboard |
 | `409 PROJECT_INITIALIZING` | New project still setting up | Wait `Retry-After`, then retry |
 | `429 RATE_LIMITED` | Rate or sending limit | Wait `Retry-After`; retry with the same key and body |
 
