@@ -103,9 +103,11 @@ photon project view --project <pho_prj_...> --json
 photon project create --name "Support line" --slug support-line --org <pho_org_...> \
   --idempotency-key <key> [--link] --json                                              # change
 photon project edit --name "New name" --project <pho_prj_...>                         # change
-photon project delete <pho_prj_...> --yes                                             # destructive
 photon link --project <pho_prj_...>    # writes .photon/project.json, adds .photon/ to .gitignore
 ```
+
+The person deletes a project in the dashboard after reviewing its impact. The agent does not run a
+project-delete command.
 
 ### Platform resources
 
@@ -117,31 +119,16 @@ photon project platform list                                    # platforms avai
 photon project platform sms list                                # also: imessage, email, telegram, voice list
 photon project platform imessage view                           # shared or dedicated mode, assignment limit
 photon project platform imessage assignment list|view <id>
-photon project platform imessage assignment create --phone-number <E.164> [--idempotency-key <key>]   # uses plan capacity
-photon project platform imessage assignment release <pho_asg_...> --yes                              # destructive
-photon project platform sms purchase [--area-code 415] --idempotency-key <key> --yes                 # costs money
-photon project platform sms delete <pho_res_...> --yes                                               # releases the number
-photon project platform imessage purchase --idempotency-key <key> --yes                              # costs money
 photon project platform email connect <domain> --no-wait --no-browser   # DNS records in operation.detail.dnsRecords
-photon project platform email dns <pho_opr_...>
-photon project platform email disconnect <pho_res_...> --yes
-photon project platform telegram list|view [<pho_res_...>]               # list shows a pending setup link
-photon project platform telegram connect --no-wait --no-browser          # setup link: see channels/telegram.md
-photon project platform telegram disconnect <pho_res_...> --yes
-photon project platform whatsapp-business number add --source byon|photon ... --no-browser   # see channels/whatsapp-business.md
-photon project platform operation cancel <pho_opr_...> --yes
+photon project platform email dns <pho_opr_...>                         # read-only after the person connects
+photon project platform telegram view <pho_res_...>                     # read-only after the person connects
 ```
 
-- `--first-name`, `--last-name` and `--email` on `assignment create` only change how the person is shown;
-  the handle is `--phone-number`. Email handles are added in the dashboard.
-- An idempotency key names one logical purchase forever: reusing it resumes that purchase instead of
-  buying another. Use a fresh key for each new resource.
-- Purchases wait until done; dedicated iMessage provisioning can take hours. Ctrl-C stops only the local
-  wait; `photon operation replay <local-id> --yes` resumes it without buying again (the user's yes to the
-  purchase covers the replay).
-- Voice routing: `photon project platform voice profile list|view|create|edit|delete`,
-  `voice profile inbound set|edit|clear`, `voice profile outbound enable|rotate|edit|revoke`, and
-  `voice assignment view|set|clear`. See [channels/voice.md](channels/voice.md).
+- The person adds WhatsApp Business numbers and iMessage assignments in the dashboard. Email handles are
+  added in the dashboard.
+- The person handles purchases, assignments and resource changes in the dashboard. The agent may inspect
+  the resulting resource after the person confirms it is ready.
+- Voice routing is person-managed in the dashboard. The agent may inspect the resulting profile only.
 
 ### API keys
 
@@ -151,12 +138,10 @@ photon project platform operation cancel <pho_opr_...> --yes
 photon project api-key list --project <pho_prj_...> --json
 photon project api-key create --name <name> --permission project:read --permission project:write \
   (--expires-at <RFC 3339> | --no-expiry) [--idempotency-key <key>] --project <pho_prj_...> --json   # secret once
-photon project api-key revoke <api-key-id> --yes --project <pho_prj_...>
 ```
 
-A key's ID is `pho_sk_` plus 26 characters, the first part of the full key; it is safe to log. `revoke`
-takes the ID, not the full key. To rotate: create a replacement, deploy it, verify traffic, then revoke the
-old one.
+A key's ID is `pho_sk_` plus 26 characters, the first part of the full key; it is safe to log. The person
+handles key rotation and revocation in the dashboard after deploying and verifying any replacement.
 
 ### Webhooks
 
@@ -171,13 +156,11 @@ photon project webhook create --name <name> --url https://... --api-version 2026
 photon project webhook edit <pho_whd_...> --status enabled|disabled --project <pho_prj_...>
 # Create it disabled while the receiver isn't deployed yet, so failed deliveries don't pile up; enable it once
 # an unsigned POST to the public URL returns 400.
-photon project webhook rotate-secret <pho_whd_...> [--overlap-seconds 86400] --yes --project <pho_prj_...> --json   # secret once
-photon project webhook delete <pho_whd_...> --yes --project <pho_prj_...>
 ```
 
 `--all-events` subscribes to every event type. A destination's API version is fixed; to upgrade, run a
-second destination on the new version, verify it, then delete the old one. `edit --event` replaces the
-whole subscription.
+second destination on the new version, verify it, then ask the person to remove the old one in the
+dashboard. `edit --event` is person-managed because it replaces the whole subscription.
 
 ### Other groups
 
@@ -196,9 +179,8 @@ and always pipe stdout straight into [store-secret.mjs](../scripts/store-secret.
 | Command | `--field` | Typical `--key` |
 | --- | --- | --- |
 | `photon project api-key create ... --json` | `secret` | `PHOTON_API_KEY` |
-| `photon project webhook create ... --json`, `webhook rotate-secret ... --json` | `signingSecret` | `PHOTON_WEBHOOK_SECRET` |
-| `photon project platform voice profile outbound enable\|rotate <profile> --json` | `password` | the name your voice provider's config reads |
-| `photon org oauth-client secret create\|rotate <client-id> --json` | `value` | the name your app reads |
+| `photon project webhook create ... --json` | `signingSecret` | `PHOTON_WEBHOOK_SECRET` |
+| `photon org oauth-client secret create <client-id> --json` | `value` | the name your app reads |
 
 ```sh
 set -o pipefail

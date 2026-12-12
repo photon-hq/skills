@@ -64,17 +64,19 @@ the projects' names and `pho_prj_` IDs. Don't call a tool that sends, buys, chan
 
 ## What MCP can and can't do
 
-Tools by job (all on the hosted server):
+The hosted server exposes more operations than an agent may invoke. The rows below list the read-only
+and messaging tools that this skill permits an agent to use. Account, financial, resource and webhook
+changes stay with the person in the dashboard.
 
 | Job | Tools |
 | --- | --- |
-| Organization, projects | `getCurrentOrganization`, `listProjects`, `getProject`, `createProject`, `updateProject` |
+| Organization, projects | `getCurrentOrganization`, `listProjects`, `getProject` |
 | Messages | `sendMessage`, `listMessages`, `getMessage`, `countMessages`, `markMessageRead`, `setSpaceTyping` |
-| Start a conversation | `createOrGetUser`, `createOrGetSpace`, `listUsers`, `listSpaces` |
-| Lines and numbers | `getProjectImessagePlatform`, `listSharedLineAssignments`, `createSharedLineAssignment`, `provisionImessageDedicatedLine`, `purchaseSmsNumber`, `listResources`, `getResource`, `releaseResource`, `listOperations`, `getOperation` |
-| Other channels | `connectEmailDomain`, `connectTelegramBot`, `createWhatsappVoipSender`, `getWhatsappBusinessAccount` |
-| 10DLC | `listTenDlcBrands`, `createTenDlcBrand`, `triggerTenDlcBrandOtp`, `getTenDlcCampaignFees`, `listTenDlcCampaignUseCases`, `listTenDlcCampaigns`, `getTenDlcCampaign`, `createTenDlcCampaign`, `resubmitTenDlcCampaign`, `getSmsLineCampaignAssignment`, `assignSmsLineCampaign` |
-| Webhooks (existing) | `listWebhookDestinations`, `getWebhookDestination`, `updateWebhookDestination`, `deleteWebhookDestination`, `listWebhookEventTypes`, `listWebhookEgressAddresses` |
+| Start a conversation | `listUsers`, `listSpaces` |
+| Lines and numbers | `getProjectImessagePlatform`, `listSharedLineAssignments`, `listResources`, `getResource`, `listOperations`, `getOperation` |
+| Other channels | `getWhatsappBusinessAccount` |
+| 10DLC | `listTenDlcBrands`, `getTenDlcCampaignFees`, `listTenDlcCampaignUseCases`, `listTenDlcCampaigns`, `getTenDlcCampaign`, `getSmsLineCampaignAssignment` |
+| Webhooks (existing) | `listWebhookDestinations`, `getWebhookDestination`, `listWebhookEventTypes`, `listWebhookEgressAddresses` |
 | Debugging | `listDeveloperTraces` (filter by `requestId`), `getDeveloperTrace`, `listDeveloperOtelLogs`, `queryMessageMetrics` |
 | Billing (read) | `getBillingOverview`, `listBillingPlans`, `previewProjectChange`, `getOrganizationBillingOverview` |
 
@@ -91,8 +93,8 @@ Not on MCP (hosted or local). Route these elsewhere:
 | WhatsApp Business verification codes | The dashboard |
 | Change a plan or payment method; members, SSO, OAuth clients, service identities | The dashboard (or the CLI for plans and members) |
 
-An agent with only MCP can't finish a setup on its own (no API key, no webhook). Say so and use the CLI
-or the dashboard for those steps.
+An agent with only MCP can't finish a setup on its own (no API key, and no person-approved resource
+changes). Say so and direct the person to the dashboard for those steps.
 
 ## Calling a tool
 

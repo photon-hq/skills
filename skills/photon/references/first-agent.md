@@ -118,18 +118,10 @@ text first, after the assignment exists.
    from. It is their own handle, not the agent's. Don't take it from files or old assignments.
 2. List assignments, every page: `photon project platform imessage assignment list --project <id> --json`.
    If one's `handle` equals the sender (an email in lowercase), use it; don't create a duplicate.
-3. Otherwise, for a phone number, ask, then create it with an idempotency key you keep for retries:
-
-   ```sh
-   photon project platform imessage assignment create --project <id> --phone-number <E.164> \
-     --idempotency-key imessage-test-sender-<project-id>-<digits> --json
-   photon project platform imessage assignment view <assignmentId> --project <id> --json
-   ```
-
-   It is usable when the view has no `releasedAt`. If `releasedAt` is set (a reused key can return a
-   released assignment), create it again with a new key. The CLI can't create an email assignment: ask
-   the user to add the address on the dashboard's iMessage page
-   (https://app.beta.photon.codes/project/platforms/imessage), then list again.
+3. If no assignment exists, have the person add it on the dashboard's iMessage page
+   (https://app.beta.photon.codes/project/platforms/imessage). The agent never creates or releases an
+   assignment. After the person confirms it is ready, list it again and inspect the result. The CLI can't
+   create an email assignment.
 4. Record `assignedPhoneNumber`: the number the user texts, and the agent's handle for them.
 
 Errors: `SHARED_LINE_CAP_EXCEEDED` (every seat used: tell the user; release or upgrade only with a yes),
@@ -140,8 +132,9 @@ A usable line has `"imessage"` in `abilities`, `"state": "active"` and
 `detail.imessageHealth.overallStatus` `"available"` (`"degraded"`: some features down, ask before using
 it; `"unavailable"` or `"unknown"`: don't use). One usable line: use it. Several: ask. Record
 `resourceId` and `detail.phoneNumber`. None: check `provisioning` (a running operation can take hours;
-don't buy another). Otherwise a new line is $250 per month on Business: buy only after an explicit yes
-([channels/imessage.md](channels/imessage.md)). Never fall back to a shared assignment in dedicated mode.
+don't buy another). Otherwise the person provisions a new line in the dashboard after reviewing the
+current price and plan ([channels/imessage.md](channels/imessage.md)). The agent never starts or replays
+a purchase. Never fall back to a shared assignment in dedicated mode.
 
 ## 6. Create the project API key
 
