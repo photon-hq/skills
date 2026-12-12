@@ -116,19 +116,20 @@ and `--json` to each command.
 
 ```sh
 photon project platform list                                    # platforms available to the project
-photon project platform sms list                                # also: imessage, email, telegram, voice list
+photon project platform sms list                                # also: imessage, email, voice list (not telegram)
 photon project platform imessage view                           # shared or dedicated mode, assignment limit
 photon project platform imessage assignment list|view <id>
-photon project platform email connect <domain> --no-wait --no-browser   # DNS records in operation.detail.dnsRecords
-photon project platform email dns <pho_opr_...>                         # read-only after the person connects
-photon project platform telegram view <pho_res_...>                     # read-only after the person connects
+photon project platform email dns <pho_opr_...>                 # read-only after the person connects
+photon project platform telegram view <pho_res_...>             # read-only after the person connects
 ```
 
-- The person adds WhatsApp Business numbers and iMessage assignments in the dashboard. Email handles are
-  added in the dashboard.
-- The person handles purchases, assignments and resource changes in the dashboard. The agent may inspect
-  the resulting resource after the person confirms it is ready.
-- Voice routing is person-managed in the dashboard. The agent may inspect the resulting profile only.
+- The person connects email domains and Telegram bots, adds WhatsApp Business numbers and iMessage phone or
+  email assignments, and handles purchases, releases, disconnects and cancellations in the dashboard or their
+  own terminal. The agent may inspect the resulting resource after the person confirms it is ready (never
+  list pending Telegram setups because they can include the secret link).
+- Voice routing: after explicit approval, the agent may create a default profile, set an inbound SIP
+  destination, or run `voice profile outbound enable` piped into `store-secret.mjs` ([channels/voice.md](channels/voice.md)).
+  Deleting profiles, clearing assignments, and revoking or rotating outbound SIP credentials remain person-only.
 
 ### API keys
 
@@ -166,21 +167,23 @@ dashboard. `edit --event` is person-managed because it replaces the whole subscr
 
 `photon project agent-profile view|edit|avatar`, `photon project billing overview|invoice|plan|subscription|operation`,
 `photon org member|invitation|oauth-client|billing`, `photon account service-key list|create|revoke`,
-`photon account oauth`. Plan purchases, subscription changes, member changes and account service keys are
-for the person to approve; account service keys act as the whole account, so the person creates them.
-Read each `--help` first.
+`photon account oauth`. Plan purchases, subscription changes, member changes, OAuth client secrets and
+account service keys are person-only (the person performs them in the dashboard or their own terminal;
+the agent must not run them). Read each `--help` first for read-only inspection.
 
 ## Commands that print a secret
 
-These print a secret exactly once on stdout. Run one only after the user says yes to that exact change,
-and always pipe stdout straight into [store-secret.mjs](../scripts/store-secret.mjs), with
-`set -o pipefail` and `--json`:
+These agent-permitted creation commands print a secret exactly once on stdout. Run one only after the user
+says yes to that exact change, and always pipe stdout straight into [store-secret.mjs](../scripts/store-secret.mjs),
+with `set -o pipefail` and `--json`:
 
 | Command | `--field` | Typical `--key` |
 | --- | --- | --- |
 | `photon project api-key create ... --json` | `secret` | `PHOTON_API_KEY` |
 | `photon project webhook create ... --json` | `signingSecret` | `PHOTON_WEBHOOK_SECRET` |
-| `photon org oauth-client secret create <client-id> --json` | `value` | the name your app reads |
+| `photon project platform voice profile outbound enable <profile> --json` | `password` | `PHOTON_SIP_PASSWORD` |
+
+OAuth client secret creation and all secret rotation commands are person-only; the agent must not run them.
 
 ```sh
 set -o pipefail
@@ -238,8 +241,10 @@ perform. Never retry a person-only purchase, assignment or resource change; the 
   (`CONFIRMATION_REQUIRED`, `PROJECT_NOT_SELECTED`, `ORGANIZATION_NOT_SELECTED`, `LEGACY_COMMAND`,
   `LEGACY_TOKEN`, `AUTH_ENVIRONMENT_KEY_SET`), `4` sign-in needed, `130` Ctrl-C.
 - The CLI asks questions only at a real terminal without `--json`, `--no-input` or `CI`. Otherwise a
-  command that costs money or can't be undone fails with `CONFIRMATION_REQUIRED` and changes nothing until
-  you pass `--yes`. Pass `--yes` only after the user said yes to that exact change.
+  high-impact command fails with `CONFIRMATION_REQUIRED` and changes nothing until `--yes` is passed.
+  The agent must never pass `--yes` to a person-only purchase, assignment, delete, release, disconnect,
+  revoke, rotate or cancel command; pass `--yes` only on an agent-permitted command (such as an approved
+  operation replay or voice profile update) after the user said yes to that exact change.
 
 ## Environment variables
 

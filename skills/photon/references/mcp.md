@@ -75,7 +75,7 @@ changes stay with the person in the dashboard.
 | Start a conversation | `listUsers`, `listSpaces`, `createOrGetUser`, `createOrGetSpace` |
 | Lines and numbers | `getProjectImessagePlatform`, `listSharedLineAssignments`, `listResources`, `getResource`, `listOperations`, `getOperation` |
 | Other channels | `getWhatsappBusinessAccount` |
-| 10DLC | `listTenDlcBrands`, `getTenDlcCampaignFees`, `listTenDlcCampaignUseCases`, `listTenDlcCampaigns`, `getTenDlcCampaign`, `getSmsLineCampaignAssignment` |
+| 10DLC | `listTenDlcBrands`, `getTenDlcCampaignFees`, `listTenDlcCampaignUseCases`, `listTenDlcCampaigns`, `getTenDlcCampaign`, `listTenDlcCampaignReviewHistory`, `getSmsLineCampaignAssignment` |
 | Webhooks (existing) | `listWebhookDestinations`, `getWebhookDestination`, `listWebhookEventTypes`, `listWebhookEgressAddresses` |
 | Debugging | `listDeveloperTraces` (filter by `requestId`), `getDeveloperTrace`, `listDeveloperOtelLogs`, `queryMessageMetrics` |
 | Billing (read) | `getBillingOverview`, `listBillingPlans`, `previewProjectChange`, `getOrganizationBillingOverview` |
@@ -84,15 +84,16 @@ Not on MCP (hosted or local). Route these elsewhere:
 
 | Job | Use instead |
 | --- | --- |
-| Create, list or revoke project API keys | CLI `photon project api-key ...`, or the dashboard |
+| Create or list project API keys | CLI `photon project api-key list` or `create` (after the person's approval), or the dashboard |
+| Revoke a project API key | Person-only in the dashboard |
 | Create a webhook destination | CLI `photon project webhook create` after the person's approval, or the dashboard |
 | Rotate a webhook signing secret | The person runs `rotate-secret` or uses the dashboard |
 | Retry a failed webhook delivery | API `retryWebhookDelivery`, or the dashboard's Event Deliveries |
 | Upload or download an attachment | API `uploadAttachment`, `downloadAttachment` |
-| Voice inbound SIP destination, outbound SIP credentials | CLI `photon project platform voice profile inbound ...` and `outbound ...` |
+| Voice inbound SIP destination, outbound SIP credentials | CLI `photon project platform voice profile inbound ...` and `outbound enable` (after approval; rotation and deletion are person-only) |
 | Enter a 10DLC brand's verification code | The dashboard's brand page |
 | WhatsApp Business verification codes | The dashboard |
-| Change a plan or payment method; members, SSO, OAuth clients, service identities | The dashboard (or the CLI for plans and members) |
+| Change a plan or payment method; members, SSO, OAuth clients, service identities | Person-only in the dashboard (or person-run CLI for plans and members) |
 
 An agent with only MCP can't finish a setup on its own (no API key, and no person-approved resource
 changes). Say so and direct the person to the dashboard for those steps.
@@ -108,10 +109,9 @@ assuming one.
 
 ## Retrying a write
 
-The server makes a new idempotency key for each tool call. A second call of `sendMessage`,
-`purchaseSmsNumber` or `createSharedLineAssignment` after a timeout or an unclear result is a second
-request and can send or buy twice. Read first (`listMessages` with `createdSince`, `listResources`,
-`listOperations`, `listSharedLineAssignments`), then decide. Some writes start a long operation and return
+The server makes a new idempotency key for each tool call. A second call of `sendMessage` after a timeout
+or an unclear result is a second request and can send twice. Read first (`listMessages` with `createdSince`,
+`listUsers`, `listSpaces`, `listOperations`), then decide. Some writes start a long operation and return
 before it ends: follow it with `getOperation` instead of calling the write again.
 
 ## Local server: `@photon-ai/mcp`

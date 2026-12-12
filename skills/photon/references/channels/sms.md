@@ -28,12 +28,12 @@ US carriers accept application-to-person SMS from a local number only under a re
 sends) and an approved **campaign** (what they send and how people opt in). Registration belongs to the
 organization; a campaign is then assigned to each number that sends.
 
-Where: the dashboard (**Organization settings**, **Compliance**,
-[10DLC registration](https://app.beta.photon.codes/organization/10dlc)) or the MCP tools
-(`createTenDlcBrand`, `triggerTenDlcBrandOtp`, `listTenDlcCampaignUseCases`, `getTenDlcCampaignFees`,
-`createTenDlcCampaign`, `listTenDlcCampaignReviewHistory`, `resubmitTenDlcCampaign`,
-`assignSmsLineCampaign`). The CLI has no 10DLC commands, and entering a personal brand's verification code
-happens on the dashboard's brand page.
+Where: the person creates, resubmits and assigns brands and campaigns in the dashboard (**Organization
+settings**, **Compliance**, [10DLC registration](https://app.beta.photon.codes/organization/10dlc)). For
+inspection, the agent may use only the read-only MCP tools (`listTenDlcBrands`, `getTenDlcCampaignFees`,
+`listTenDlcCampaignUseCases`, `listTenDlcCampaigns`, `getTenDlcCampaign`,
+`listTenDlcCampaignReviewHistory`, `getSmsLineCampaignAssignment`). The CLI has no 10DLC commands, and
+entering a personal brand's verification code happens on the dashboard's brand page.
 
 Rules for an agent:
 
