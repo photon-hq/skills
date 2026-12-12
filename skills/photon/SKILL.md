@@ -83,7 +83,7 @@ sign-in, adding a payment card, Meta's WhatsApp signup, a 10DLC brand's code) ha
 | Create a webhook destination; rotate its secret | Yes for create with approval; person-only rotation | **No** (list and view only) | Yes for create; person-only rotation |
 | Retry a failed webhook delivery | No | No | Yes (`retryWebhookDelivery`) |
 | Buy an SMS number or dedicated line, assign a shared line | Person-only | Person-only | Person-only |
-| 10DLC brands and campaigns | Person-only (`list`/`view` only) | Person-only | Person-only |
+| 10DLC brands and campaigns | Reads only (3.5+: `list`, `view`, `review-history`, `use-case list`); person-only writes | Reads only; person-only writes | Person-only |
 | Voice: inbound SIP destination, outbound SIP credentials | Yes | **No** (profiles and line assignments only) | Yes |
 | Developer logs, traces, message metrics SQL | No | Yes | Metrics SQL only |
 | Change a plan, payment method, members, SSO, OAuth clients | Person-only | **No** (billing reads only) | Person-only; prefer the dashboard |
