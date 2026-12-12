@@ -5,14 +5,10 @@ the public OpenAPI contract (https://api.photon.codes/openapi.json) and live in
 https://github.com/photon-hq/api. Docs: [API reference](https://photon.codes/docs/beta/api-reference/index.md),
 [API clients](https://photon.codes/docs/beta/api-client/index.md).
 
-The TypeScript samples here type-check in strict mode against `@photon-ai/api` 0.8.0; the Python and Rust
-samples follow the 0.8.0 clients. Use only methods and fields shown in the docs or in each client's types;
-every endpoint page under `api-client/sdk/` shows the call in TypeScript, Python, Rust and Go.
-
 ## Contents
 
 - Packages
-- Credentials and the version header
+- Credentials
 - First request: list an organization's projects
 - How calls are shaped
 - Reply to a message
@@ -27,12 +23,21 @@ every endpoint page under `api-client/sdk/` shows the call in TypeScript, Python
 
 ## Packages
 
+Choose a [supported API date](https://photon.codes/docs/beta/api-reference/versioning.md#supported-versions)
+that matches your app's request and response types. Each SDK package has a separate entry point per
+date. The examples use `2026-07-01`. Import the client and its types from the same dated entry point;
+the package root provides shared tools such as errors and webhook verification, not a default client.
+
 | Language | Install | Import | Needs |
 | --- | --- | --- | --- |
-| TypeScript | `npm install @photon-ai/api` | `import { Photon } from "@photon-ai/api"` (ES module) | Node.js 22+ |
-| Python | `pip install photonhq-api` | `from photon_api import Photon` (also `AsyncPhoton`) | Python 3.11+ |
-| Rust | `cargo add photonhq-api`, `cargo add reqwest@0.13 --no-default-features` (for `HeaderMap`) and `cargo add tokio --features macros,rt-multi-thread` | `use photon_ai_api::...` | Rust 1.88+, Tokio |
-| Go | `go get github.com/photon-hq/api/packages/go` | `photonapi` | Go 1.25+ |
+| TypeScript | `npm install @photon-ai/api` | `import { Photon } from "@photon-ai/api/2026-07-01"` | Node.js 22+ |
+| Python | `pip install photonhq-api` | `from photon_api.v2026_07_01 import Photon` (also `AsyncPhoton`) | Python 3.11+ |
+| Rust | `cargo add photonhq-api --features v2026_07_01` and `cargo add tokio --features macros,rt-multi-thread` | `use photon_ai_api::v2026_07_01::PhotonClientBuilder;` | Rust 1.88+, Tokio |
+| Go | `go get github.com/photon-hq/api/packages/go` | `import sdk "github.com/photon-hq/api/packages/go/v20260701"` | Go 1.25+ |
+
+The client sends its date as `Photon-Version` on every request, replacing any value you supply.
+To change dates, switch imports (and the Rust feature) and check your calls against the new types.
+If the installed package lacks that date, upgrade the SDK first.
 
 All four share one version number. Below 1.0, a minor release can break code, so pin one minor version
 (npm's default `^0.x.y`, pip `photonhq-api~=0.x.y`, Cargo's default `0.x.y`) and check the current one
@@ -40,21 +45,17 @@ with `npm view @photon-ai/api version`
 ([Versioning](https://photon.codes/docs/beta/api-client/versioning.md)). The docs' walkthroughs may pin an
 older version; read the [changelog](https://photon.codes/docs/beta/changelog.md) for breaking changes.
 
-## Credentials and the version header
+## Credentials
 
-[Credentials](https://photon.codes/docs/beta/api-client/credentials.md),
-[API contract versioning](https://photon.codes/docs/beta/api-client/api-versioning.md)
+[Credentials](https://photon.codes/docs/beta/api-client/credentials.md)
 
 - Every credential goes in `Authorization: Bearer <credential>`. Use the narrowest one: a project API key
   (`pho_sk_...`) works only under `/v1/projects/{projectId}` for its own project; organization and account
   endpoints (such as listing projects) need an account service key (`pho_ask_...`), a service identity
   credential, or an OAuth token.
-- Send `Photon-Version: 2026-07-01` on every request. The clients don't send it by default, so set it as a
-  client-wide header. A request without it can fail with `400 INVALID_API_VERSION`.
 - Rust checks each operation's accepted credentials before sending. Register the key under its scheme
   name: `"projectApiKey"`, `"accountServiceKey"`, `"serviceIdentityBearer"` or `"oauth2"`. A header set by
-  hand doesn't count. Send `Photon-Version` with a `reqwest` `HeaderMap` passed to
-  `PhotonClientBuilder::static_headers`.
+  hand doesn't count.
 - The clients don't run OAuth flows. For a token that refreshes, pass a function as `headers` (TypeScript,
   Python) or a `Credential::Provider` (Rust).
 - Keys stay on servers, read from the environment, never in source, config files, browser or mobile code.
@@ -65,7 +66,7 @@ Needs `PHOTON_API_KEY` set to an account service key (or service identity creden
 `PHOTON_ORGANIZATION_ID` ([Making requests](https://photon.codes/docs/beta/api-client/making-requests.md)).
 
 ```typescript
-import { Photon } from "@photon-ai/api";
+import { Photon } from "@photon-ai/api/2026-07-01";
 
 const apiKey = process.env.PHOTON_API_KEY;
 const organizationId = process.env.PHOTON_ORGANIZATION_ID;
@@ -74,10 +75,7 @@ if (!apiKey || !organizationId) {
 }
 
 const photon = new Photon({
-  headers: {
-    Authorization: `Bearer ${apiKey}`,
-    "Photon-Version": "2026-07-01",
-  },
+  headers: { Authorization: `Bearer ${apiKey}` },
 });
 
 const page = await photon.organizations.projects.list({
@@ -92,15 +90,10 @@ for (const project of page.projects) {
 ```python
 import os
 
-from photon_api import Photon
-from photon_api.rpc_generated import ListProjectsInput
+from photon_api.v2026_07_01 import Photon
+from photon_api.v2026_07_01.rpc_generated import ListProjectsInput
 
-with Photon(
-    headers={
-        "Authorization": f"Bearer {os.environ['PHOTON_API_KEY']}",
-        "Photon-Version": "2026-07-01",
-    }
-) as photon:
+with Photon(headers={"Authorization": f"Bearer {os.environ['PHOTON_API_KEY']}"}) as photon:
     page = photon.organizations.projects.list(
         ListProjectsInput.model_validate(
             {
@@ -114,20 +107,16 @@ with Photon(
 ```
 
 ```rust
-use photon_ai_api::{Credential, ListProjectsParams, PhotonClientBuilder, SecretString};
-use reqwest::header::{HeaderMap, HeaderValue};
+use photon_ai_api::v2026_07_01::{ListProjectsParams, PhotonClientBuilder};
+use photon_ai_api::{Credential, SecretString};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let api_key = std::env::var("PHOTON_API_KEY")?;
     let organization_id = std::env::var("PHOTON_ORGANIZATION_ID")?;
 
-    let mut headers = HeaderMap::new();
-    headers.insert("Photon-Version", HeaderValue::from_static("2026-07-01"));
-
     let credential = Credential::Bearer(SecretString::from(api_key));
     let client = PhotonClientBuilder::new()
-        .static_headers(headers)
         .credential("accountServiceKey", credential)
         .build()?;
 
@@ -150,11 +139,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - **TypeScript**: namespaces follow the API paths (`photon.organizations.projects.list`,
   `photon.projects.get`, `photon.projects.sendMessage`). One argument with `path`, `query`, `headers` and
-  `body`; names are the contract's camelCase. Where the contract spells a header `Idempotency-Key`, write
-  `idempotencyKey`; other headers keep the contract's spelling, such as `"idempotency-key"` on
-  `sendMessage`. A second argument takes `{ signal, headers }` for one call.
+  `body`; names are the contract's camelCase. For `Idempotency-Key`, write `headers: { idempotencyKey }`.
+  A second argument takes `{ signal, headers }` for one call.
 - **Python**: snake_case methods (`photon.projects.send_message`) taking one input model from
-  `photon_api.rpc_generated`, named after the operation (`ListProjectsInput`, `SendMessageInput`), built
+  `photon_api.v2026_07_01.rpc_generated`, named after the operation (`ListProjectsInput`, `SendMessageInput`), built
   with `model_validate` from a dict using the contract's names. A missing optional field is `MISSING`,
   which is truthy: test `isinstance(page.nextPageToken, str)`.
 - **Rust**: `client.<operation_in_snake_case>`; path parameters, required headers and the body are
@@ -170,8 +158,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - An **Agent User** (`pho_usr_...`) is the number, address or bot the project sends from; a **Space**
   (`pho_spc_...`) is a conversation. A received message names the agent in `receivedBy`.
-- `sendMessage` (`POST /v1/projects/{id}/messages`) needs `project:write` and an `idempotency-key`. A `202`
-  means accepted for asynchronous delivery, not arrived ([Message status](#message-status)).
+- `sendMessage` (`POST /v1/projects/{id}/messages`) needs `project:write`. A `202` means accepted for
+  asynchronous delivery, not arrived ([Message status](#message-status)).
 - To reply, reuse the incoming message: `space.id` as `spaceId`, `receivedBy.id` as `senderId`, its `id`
   as `parentMessageId`, and a stable key such as `reply:<incoming message id>`, kept across retries.
 - Channel rules still apply: a shared iMessage line sends only in direct Spaces to a person who has
@@ -181,14 +169,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 TypeScript, with a project API key holding `project:read` and `project:write`:
 
 ```typescript
-import { ApiError, Photon } from "@photon-ai/api";
+import { ApiError, ApiVersionError } from "@photon-ai/api";
+import { Photon } from "@photon-ai/api/2026-07-01";
 
 const apiKey = process.env.PHOTON_API_KEY; // project API key, pho_sk_...
 const projectId = process.env.PHOTON_PROJECT_ID; // pho_prj_...
 if (!apiKey || !projectId) throw new Error("Set PHOTON_API_KEY and PHOTON_PROJECT_ID");
 
 const photon = new Photon({
-  headers: { Authorization: `Bearer ${apiKey}`, "Photon-Version": "2026-07-01" },
+  headers: { Authorization: `Bearer ${apiKey}` },
 });
 
 type Message = Awaited<ReturnType<Photon["projects"]["listMessages"]>>["items"][number];
@@ -200,13 +189,9 @@ export async function reply(m: Message, platform: "imessage" | "email", text: st
   // Answer people only: never another agent, and never your own outbound messages.
   if (m.sentBy.kind !== "human" || m.receivedBy.kind !== "agent" || m.sentBy.id === m.receivedBy.id) return;
   try {
-    await photon.projects.setSpaceTyping({
-      path: { id: projectId!, spaceId: m.space.id },
-      body: { senderId: m.receivedBy.id, typing: true },
-    }).catch(() => undefined); // typing is best effort; some channels refuse it
     await photon.projects.sendMessage({
       path: { id: projectId! },
-      headers: { "idempotency-key": `reply:${m.id}` }, // stable per inbound message
+      headers: { idempotencyKey: `reply:${m.id}` }, // stable per inbound message
       body: {
         spaceId: m.space.id,
         senderId: m.receivedBy.id,
@@ -215,7 +200,9 @@ export async function reply(m: Message, platform: "imessage" | "email", text: st
       },
     });
   } catch (error) {
-    if (error instanceof ApiError) {
+    if (error instanceof ApiVersionError) {
+      console.error(error.code, error.requested, error.supportedVersions);
+    } else if (error instanceof ApiError) {
       console.error(`Photon API error ${error.status} (request ${error.requestId ?? "unknown"})`);
     }
     throw error;
@@ -231,13 +218,13 @@ receive events instead of polling ([events.md](events.md)).
 Python:
 
 ```python
-from photon_api.rpc_generated import SendMessageInput
+from photon_api.v2026_07_01.rpc_generated import SendMessageInput
 
 photon.projects.send_message(
     SendMessageInput.model_validate(
         {
             "path": {"id": project_id},
-            "headers": {"idempotency-key": f"reply:{incoming_id}"},
+            "headers": {"Idempotency-Key": f"reply:{incoming_id}"},
             "body": {
                 "spaceId": space_id,
                 "senderId": agent_user_id,
@@ -255,7 +242,8 @@ photon.projects.send_message(
 [Create or get a Space](https://photon.codes/docs/beta/api-client/sdk/projects/create-or-get-space.md)
 
 To message someone first: get both Users with `createOrGetUser` (`{ handle, platform }`), get the Space
-with `createOrGetSpace` (`{ platform, participantIds }`, an idempotency key required), then `sendMessage`.
+with `createOrGetSpace` (`{ platform, participantIds }`), then `sendMessage`. If space creation returns
+`202`, wait for `space.created` or `space.create.failed` before continuing.
 Calling `createOrGetUser` with the line's own handle returns the Agent User (`kind: "agent"`). Ask the user
 before every send.
 
@@ -285,13 +273,14 @@ export async function startConversation(agentHandle: string, recipientHandle: st
   if (recipient.platform !== platform) throw new Error("Unexpected user platform");
   const space = await photon.projects.createOrGetSpace({
     path: { id: projectId! },
-    headers: { "idempotency-key": `space:${key}` },
+    headers: { idempotencyKey: `space:${key}` },
     body: { platform, participantIds: [agent.id, recipient.id] }, // iMessage: the agent first
   });
+  if (!space) throw new Error("Space creation pending; wait for space.created or space.create.failed");
   if (space.platform !== platform) throw new Error("Unexpected space platform");
   return photon.projects.sendMessage({
     path: { id: projectId! },
-    headers: { "idempotency-key": `send:${key}` },
+    headers: { idempotencyKey: `send:${key}` },
     body: { spaceId: space.id, senderId: agent.id, content: { type: "text", format: "plain", text } },
   });
 }
@@ -301,10 +290,8 @@ The Chat SDK adapter does the same with `openDM` ([chat-sdk.md](chat-sdk.md#thre
 
 ## Attachments, reactions, edits, typing and read receipts
 
-All go through `sendMessage` with another `content` type, except typing and read receipts, which have
-their own calls. Channels differ: an unsupported type answers `422 UNSUPPORTED_CONTENT`, and typing answers
-`OPERATION_UNAVAILABLE` where a channel has none. Check the Send a Message page for what each channel
-takes.
+Use `sendMessage` with the corresponding `content` type. Check the Send a Message page for what each
+channel accepts.
 
 | Do | How |
 | --- | --- |
@@ -314,8 +301,8 @@ takes.
 | Take a reaction back | `{ type: "message.delete" }` with `parentMessageId` set to the reaction message |
 | Edit a sent message | `{ type: "message.update", content: { type: "text", format: "plain", text } }` with `parentMessageId` set to the message |
 | Unsend | `{ type: "message.delete" }` with `parentMessageId` set to the message |
-| Typing | `setSpaceTyping` with `{ senderId, typing: true }`; repeat to refresh, `false` to stop |
-| Read receipt | `markMessageRead` on the incoming message, with an idempotency key such as `read:<message id>` |
+| Typing | `{ type: "typing", active: true }`; `false` to stop |
+| Read receipt | `{ type: "message.read" }` with `parentMessageId` set to the incoming message ID |
 | Email body | `{ type: "text", format: "html", text }`, or a `group` of a plain and an HTML part ([channels/email.md](channels/email.md)) |
 
 Received content arrives the same way: an edit, reaction or deletion is a `message.received` event whose
@@ -356,6 +343,11 @@ do {
 
 - API errors are RFC 9457 problem documents (`application/problem+json`) with `type`, `code`, `title`,
   `status`, and usually `detail` and `requestId`. Match on `code` or `type`; never on `title` or `detail`.
+- For `400 INVALID_API_VERSION` or `410 RETIRED_API_VERSION`, pick a date from the error's
+  `supportedVersions` and switch to its [dated entry point](#packages). Check compatibility before
+  retrying. TypeScript and Python raise `ApiVersionError`, not `ApiError`: read `supportedVersions`
+  in TypeScript or `supported_versions` in Python. Rust exposes `Error::ApiVersion` with
+  `supported_versions()`; Go exposes `*photonapi.APIVersionError` with `SupportedVersions`.
 - TypeScript throws `ApiError` (`status`, `body`, `requestId`), `TransportError` or
   `ResponseValidationError`, all extending `PhotonError`. Python raises the same classes, with
   `request_id`. Rust returns `Error::Api`, `Error::UnexpectedStatus`, `Error::Transport`, `Error::Timeout`
@@ -373,10 +365,10 @@ do {
 - Timeouts apply within each attempt. TypeScript and Rust default to 30 seconds per attempt; Python's 30
   seconds apply separately to connecting, writing, reading and waiting for a pooled connection. The Go
   client sets no timeout: pass a `context.WithTimeout` to each call.
-- Most writes require an idempotency key (`400 IDEMPOTENCY_KEY_REQUIRED` without one). Use one key per
-  logical change (a UUID, or an ID derived from the inbound event: 1 to 255 visible ASCII characters, no
-  spaces) and keep it while you retry that change, even after a timeout or restart. A replayed result has
-  `Idempotent-Replayed: true`. Reusing a key for a different request is refused.
+- If you omit an optional `Idempotency-Key`, the SDK generates one for that call. To retry across calls
+  or restarts, supply one key per logical change (a UUID or an ID derived from the inbound event: 1 to
+  255 visible ASCII characters, no spaces). A replayed result has `Idempotent-Replayed: true`. Reusing
+  a key for a different request is refused.
 - Never put the idempotency key in the client-wide `headers`: every call would share one key.
 - TypeScript: `timeoutMs`, `retry: { maxAttempts, maximumRetryAfterMs }`, or `retry: false`. Python:
   `timeout`, `max_attempts`, `max_retry_after`. Rust: `.timeout()`, `.max_attempts()`,
@@ -384,10 +376,12 @@ do {
 
 ## Raw HTTP
 
+Without an SDK, set `PHOTON_API_VERSION` to the supported date your code targets.
+
 ```sh
 curl https://api.photon.codes/v1/projects/$PHOTON_PROJECT_ID \
   -H "Authorization: Bearer $PHOTON_API_KEY" \
-  -H "Photon-Version: 2026-07-01"
+  -H "Photon-Version: ${PHOTON_API_VERSION:?Choose a supported API date}"
 ```
 
 Timestamps are RFC 3339 in UTC (`2026-01-01T00:00:00Z`).

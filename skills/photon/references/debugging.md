@@ -93,7 +93,8 @@ first, direct conversations only, no groups): they decide what the agent can do 
 | `TELEGRAM_BOT_ALREADY_CONNECTED` | 409 | One bot per project | Disconnect the old one only with a yes |
 | `WHATSAPP_PERSONAL_NOT_AVAILABLE` | 403 | Personal WhatsApp isn't released | Use WhatsApp Business |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | One key used for a different request | Use a new key for a new logical change |
-| `INVALID_API_VERSION` | 400 | Missing or wrong `Photon-Version` | Send `2026-07-01` |
+| `INVALID_API_VERSION` | 400 | Missing or invalid API date | Pick a date from the error's `supportedVersions` and use its [SDK entry point](api-and-sdks.md#packages) |
+| `RETIRED_API_VERSION` | 410 | The API date has retired | Pick a replacement from the error's `supportedVersions` and migrate to its [SDK entry point](api-and-sdks.md#packages) |
 | `INSUFFICIENT_SCOPE` | 403 | An OAuth token lacks the scope | Request the scope in the sign-in |
 
 All codes: [Problem catalog](https://photon.codes/docs/beta/api-reference/problems/catalog.md).
