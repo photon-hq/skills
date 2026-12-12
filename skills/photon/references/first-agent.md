@@ -118,21 +118,13 @@ text first, after the assignment exists.
    from. It is their own handle, not the agent's. Don't take it from files or old assignments.
 2. List assignments, every page: `photon project platform imessage assignment list --project <id> --json`.
    If one's `handle` equals the sender (an email in lowercase), use it; don't create a duplicate.
-3. Otherwise, for a phone number, ask, then create it with an idempotency key you keep for retries:
-
-   ```sh
-   photon project platform imessage assignment create --project <id> --phone-number <E.164> \
-     --idempotency-key imessage-test-sender-<project-id>-<digits> --json
-   photon project platform imessage assignment view <assignmentId> --project <id> --json
-   ```
-
-   It is usable when the view has no `releasedAt`. If `releasedAt` is set (a reused key can return a
-   released assignment), create it again with a new key. The CLI can't create an email assignment: ask
-   the user to add the address on the dashboard's iMessage page
-   (https://app.beta.photon.codes/project/platforms/imessage), then list again.
+3. If no assignment exists, have the person add it on the dashboard's iMessage page
+   (https://app.beta.photon.codes/project/platforms/imessage). The agent never creates or releases an
+   assignment. After the person confirms it is ready, list it again and inspect the result. The CLI can't
+   create an email assignment.
 4. Record `assignedPhoneNumber`: the number the user texts, and the agent's handle for them.
 
-Errors: `SHARED_LINE_CAP_EXCEEDED` (every seat used: tell the user; release or upgrade only with a yes),
+Errors: `SHARED_LINE_CAP_EXCEEDED` (every seat used: tell the user; the person releases a seat or upgrades),
 `SHARED_LINE_POOL_EXHAUSTED` (no line free now; report it), `ASSIGNMENT_EXISTS` (list again, use it).
 
 **Dedicated mode.** List lines, every page: `photon project platform imessage list --project <id> --json`.
@@ -140,8 +132,9 @@ A usable line has `"imessage"` in `abilities`, `"state": "active"` and
 `detail.imessageHealth.overallStatus` `"available"` (`"degraded"`: some features down, ask before using
 it; `"unavailable"` or `"unknown"`: don't use). One usable line: use it. Several: ask. Record
 `resourceId` and `detail.phoneNumber`. None: check `provisioning` (a running operation can take hours;
-don't buy another). Otherwise a new line is $250 per month on Business: buy only after an explicit yes
-([channels/imessage.md](channels/imessage.md)). Never fall back to a shared assignment in dedicated mode.
+don't buy another). Otherwise the person provisions a new line in the dashboard after reviewing the
+current price and plan ([channels/imessage.md](channels/imessage.md)). The agent never starts or replays
+a purchase. Never fall back to a shared assignment in dedicated mode.
 
 ## 6. Create the project API key
 
@@ -182,7 +175,10 @@ photon operation replay <local-id> --yes --json \
   | node <this skill>/scripts/store-secret.mjs --field secret --key PHOTON_API_KEY --file .env.local
 ```
 
-Without such a record the secret is gone: revoke that key by its ID and create another (ask again).
+Replay only this previously approved API-key creation. Never replay a purchase, assignment, resource
+change or rotation. The person performs any revoke or replacement in the dashboard.
+
+Without such a record the secret is gone: the person revokes that key by its ID and creates another (ask again).
 
 If the user would rather create the key themselves, give them
 `https://app.beta.photon.codes/project/api-keys/new?name=imessage-agent&expiry=90&permissions=project:read,project:write`,
@@ -198,6 +194,7 @@ Use the env file picked in step 6. Keep unrelated lines.
 | `PHOTON_API_KEY` | From step 6 (already written by the script) |
 | `PHOTON_AGENT_HANDLE` | The agent's number: `assignedPhoneNumber` (shared) or the line's `detail.phoneNumber` (dedicated). Messages to the agent carry it as `receivedBy.handle` |
 | `PHOTON_TEST_SENDER` | Shared mode: the assignment's `handle` |
+| `PHOTON_ALLOWED_SENDERS` | Dedicated mode: the static `sentBy.handle` allowlist; leave unknown senders quarantined |
 | `PHOTON_WEBHOOK_SECRET` | Webhook delivery only, written by the script ([events.md](events.md#create-a-destination)) |
 
 Make sure the process step 9 starts actually loads this file: if the project's start command doesn't
@@ -218,13 +215,17 @@ client for the language (TypeScript: `@photon-ai/api` and `socket.io-client`).
 The agent must:
 
 1. Read `PHOTON_PROJECT_ID` and `PHOTON_API_KEY` from the environment and fail clearly when one is missing.
-2. Take the message from each `message.received` event's `data.object`.
+2. Take the message from each `message.received` event's `data.object` only after the static project,
+   channel, sender and recipient allowlist passes. Drop or quarantine unknown events before any model or
+   tool sees their content.
 3. Answer only a message that is on `imessage`, sent by a human (`sentBy.kind === "human"`), received by
    the agent (`receivedBy.kind === "agent"` and `receivedBy.handle === PHOTON_AGENT_HANDLE`), in a direct
-   space (`space.kind === "direct"`), with plain text, and in shared mode from `PHOTON_TEST_SENDER`
-   (`sentBy.handle`; compare an email case-insensitively). This keeps a test agent from answering
-   strangers; say so in the report, because anyone else the user adds later needs both their own
-   assignment and a change to this filter.
+   space (`space.kind === "direct"`), with plain text, and from the configured static sender allowlist.
+   In shared mode the list contains `PHOTON_TEST_SENDER` (`sentBy.handle`; compare an email
+   case-insensitively). In dedicated mode configure an explicit `PHOTON_ALLOWED_SENDERS` list. Never treat
+   anyone who texts a dedicated line as allowed. This keeps a test agent from answering strangers; say so
+   in the report, because anyone else the user adds later needs a new shared-mode assignment when applicable
+   and an update to this allowlist.
 4. Reply once with `sendMessage`, reusing `space.id`, `receivedBy.id` and `id`, with the idempotency key
    `reply:<message id>` ([api-and-sdks.md](api-and-sdks.md#reply-to-a-message)). The minimal reply:
    `Photon is connected. You said: <message>`.
@@ -246,8 +247,8 @@ public HTTPS URL, ask before creating the destination, and pipe its secret into 
 
 ## 9. Validate and start
 
-Every reply the agent sends is a send. Before starting it, tell the user who it will answer (the test
-sender in shared mode, anyone who texts the line in dedicated mode) and what it replies, and get a yes;
+Every reply the agent sends is a send. Before starting it, tell the user who it will answer (the configured
+static sender allowlist) and what it replies, and get a yes;
 that yes covers the agent's automatic replies under that filter, the test included.
 
 Install dependencies with the repository's package manager and run its type check, lint, build or tests.

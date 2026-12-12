@@ -15,16 +15,15 @@ The full setup of an iMessage agent is [first-agent.md](../first-agent.md).
   line can't send an unsolicited first message, sends only in direct conversations (no groups), and only
   to someone who has messaged it since their assignment. The assignment's `optIn.state` is `pending` until
   they text, then `received`. An assignment uses plan capacity, so ask first.
-  - CLI, for a phone number: `photon project platform imessage assignment create --phone-number <E.164>
-    --idempotency-key <key> --project <id> --json`. MCP: `createSharedLineAssignment`.
+  - The person creates the assignment in the dashboard. The agent may inspect an existing assignment but
+    never creates or releases one.
   - An iMessage email handle: the dashboard's iMessage page
     (https://app.beta.photon.codes/project/platforms/imessage); the CLI can't create one.
   - The response's `assignedPhoneNumber` is the agent's number for that person.
-- **Dedicated line** (Business, $250 per line per month, 50 per project):
-  `photon project platform imessage purchase --idempotency-key <key> --yes --project <id> --json` after an
-  explicit yes. Provisioning can take hours; the command waits, and stopping the wait doesn't stop the
-  purchase (`photon operation replay` resumes it). Only owners and admins can buy one. Each acquisition
-  gets a new resource ID, and a released line can't be bought back for 10 days. A usable line has
+- **Dedicated line** (Business, $250 per line per month, 50 per project): the person provisions it in the
+  dashboard after reviewing the price. The agent may inspect the resource once the person confirms it is
+  ready, but never starts, replays or releases the purchase. Only owners and admins can buy one. Each
+  acquisition gets a new resource ID, and a released line can't be bought back for 10 days. A usable line has
   `"imessage"` in `abilities`, `state` `active` and `detail.imessageHealth.overallStatus` `available`.
 - A dedicated line can start conversations ([api-and-sdks.md](../api-and-sdks.md#start-a-conversation));
   a shared line can't.

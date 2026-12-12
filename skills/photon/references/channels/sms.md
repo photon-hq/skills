@@ -7,11 +7,9 @@ Part of the Photon 2.0 skill. The overview of every channel, with costs, is in [
 
 ## Numbers
 
-- Buy a US local number ($2 a month, all plans):
-  `photon project platform sms purchase [--area-code 415] --idempotency-key <key> --yes --project <id> --json`
-  (MCP: `purchaseSmsNumber`). It needs a payment card on file (`402 ENTITLEMENT_REQUIRED` with
-  `card_required` otherwise). Ask first. Release with `photon project platform sms delete <pho_res_...> --yes`
-  (also ask first; the month already paid isn't refunded).
+- A person buys or releases a US local number in the dashboard after reviewing the current price and
+  billing terms. The agent may inspect the resulting resource, but never invokes the purchase or release
+  operation. A payment card is required (`402 ENTITLEMENT_REQUIRED` with `card_required` otherwise).
 - A new number reports `detail.activationState: "activating"` for about 15 minutes after creation, then
   `"active"`. `active` doesn't prove the carrier is ready. List owned numbers with `state=active`.
 - Buying a number doesn't make it compliant: sending to US numbers needs an approved 10DLC campaign on
@@ -41,10 +39,10 @@ Rules for an agent:
 
 - **Never invent business details.** The legal name, EIN, address, website, use cases, opt-in flow and
   sample messages come from the user. Ask for each; don't fill gaps with plausible values.
-- **Registration costs money.** Show the fees first (`getTenDlcCampaignFees`, or the
-  [Billing](https://photon.codes/docs/beta/plans-and-billing/billing.md) page): a non-refundable fee per submission, charged
-  again on every resubmission, and a monthly fee once carriers approve. Get a yes before creating or
-  resubmitting a campaign.
+- **Registration costs money.** The person reviews the fees first (`getTenDlcCampaignFees`, or the
+  [Billing](https://photon.codes/docs/beta/plans-and-billing/billing.md) page) and creates or resubmits
+  the campaign in the dashboard. The agent never submits a campaign. Fees are non-refundable per
+  submission and charged again on every resubmission, with a monthly fee once carriers approve.
 - **Brand.** A business brand uses the legal company name and EIN exactly as on the IRS EIN confirmation
   letter (CP 575). A personal brand (a sole proprietor without a company tax ID) is verified by a code
   texted to the person's mobile and can have only one campaign; a name with words like LLC or Inc, or an
@@ -68,6 +66,6 @@ Rules for an agent:
   findings in its review history (`listTenDlcCampaignReviewHistory`). Fix every finding, including pages
   outside Photon, before resubmitting, because each resubmission is charged.
   [Rejection codes](https://photon.codes/docs/beta/messaging/sms/10dlc/rejection-codes.md)
-- **Assign.** Once the campaign is ready, attach it to each sending number (`assignSmsLineCampaign` with the
-  `campaignId`, the assignment's current `expectedVersion` from `getSmsLineCampaignAssignment`, and an
-  idempotency key). Provisioning runs in the background; check it before the first send.
+- **Assign.** Once the campaign is ready, the person attaches it to each sending number in the dashboard
+  after checking the campaign and number. Provisioning runs in the background; check it before the first
+  send. The agent never calls `assignSmsLineCampaign`.
