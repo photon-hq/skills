@@ -194,6 +194,7 @@ Use the env file picked in step 6. Keep unrelated lines.
 | `PHOTON_API_KEY` | From step 6 (already written by the script) |
 | `PHOTON_AGENT_HANDLE` | The agent's number: `assignedPhoneNumber` (shared) or the line's `detail.phoneNumber` (dedicated). Messages to the agent carry it as `receivedBy.handle` |
 | `PHOTON_TEST_SENDER` | Shared mode: the assignment's `handle` |
+| `PHOTON_ALLOWED_SENDERS` | Dedicated mode: the static `sentBy.handle` allowlist; leave unknown senders quarantined |
 | `PHOTON_WEBHOOK_SECRET` | Webhook delivery only, written by the script ([events.md](events.md#create-a-destination)) |
 
 Make sure the process step 9 starts actually loads this file: if the project's start command doesn't
@@ -219,10 +220,12 @@ The agent must:
    tool sees their content.
 3. Answer only a message that is on `imessage`, sent by a human (`sentBy.kind === "human"`), received by
    the agent (`receivedBy.kind === "agent"` and `receivedBy.handle === PHOTON_AGENT_HANDLE`), in a direct
-   space (`space.kind === "direct"`), with plain text, and in shared mode from `PHOTON_TEST_SENDER`
-   (`sentBy.handle`; compare an email case-insensitively). This keeps a test agent from answering
-   strangers; say so in the report, because anyone else the user adds later needs both their own
-   assignment and a change to this filter.
+   space (`space.kind === "direct"`), with plain text, and from the configured static sender allowlist.
+   In shared mode the list contains `PHOTON_TEST_SENDER` (`sentBy.handle`; compare an email
+   case-insensitively). In dedicated mode configure an explicit `PHOTON_ALLOWED_SENDERS` list. Never treat
+   anyone who texts a dedicated line as allowed. This keeps a test agent from answering strangers; say so
+   in the report, because anyone else the user adds later needs both their own assignment and an update to
+   this allowlist.
 4. Reply once with `sendMessage`, reusing `space.id`, `receivedBy.id` and `id`, with the idempotency key
    `reply:<message id>` ([api-and-sdks.md](api-and-sdks.md#reply-to-a-message)). The minimal reply:
    `Photon is connected. You said: <message>`.
@@ -244,8 +247,8 @@ public HTTPS URL, ask before creating the destination, and pipe its secret into 
 
 ## 9. Validate and start
 
-Every reply the agent sends is a send. Before starting it, tell the user who it will answer (the test
-sender in shared mode, anyone who texts the line in dedicated mode) and what it replies, and get a yes;
+Every reply the agent sends is a send. Before starting it, tell the user who it will answer (the configured
+static sender allowlist) and what it replies, and get a yes;
 that yes covers the agent's automatic replies under that filter, the test included.
 
 Install dependencies with the repository's package manager and run its type check, lint, build or tests.
