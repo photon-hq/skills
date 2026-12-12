@@ -83,7 +83,7 @@ sign-in, adding a payment card, Meta's WhatsApp signup, a 10DLC brand's code) ha
 | Create a webhook destination; rotate its secret | Yes for create with approval; person-only rotation | **No** (list and view only) | Yes for create; person-only rotation |
 | Retry a failed webhook delivery | No | No | Yes (`retryWebhookDelivery`) |
 | Buy an SMS number or dedicated line, assign a shared line | Person-only | Person-only | Person-only |
-| 10DLC brands and campaigns | **No** | Person-only | Person-only |
+| 10DLC brands and campaigns | Person-only (`list`/`view` only) | Person-only | Person-only |
 | Voice: inbound SIP destination, outbound SIP credentials | Yes | **No** (profiles and line assignments only) | Yes |
 | Developer logs, traces, message metrics SQL | No | Yes | Metrics SQL only |
 | Change a plan, payment method, members, SSO, OAuth clients | Person-only | **No** (billing reads only) | Person-only; prefer the dashboard |
@@ -181,7 +181,7 @@ into the env file themselves, never into chat.
   `parentMessageId`, and the key `reply:<incoming message id>`.
 - **MCP writes are not safely retryable.** The MCP server makes a new idempotency key for every tool call,
   so calling a write tool again after a timeout or an unclear result can send or create twice. Read the state
-  first (`listMessages`, `listUsers`, `listSpaces`, `listOperations`), then decide.
+  first (`listMessages`, `listUsers`, `listSpaces`), then decide.
 - A saved configuration or an accepted request is not the finish line: verify with a real message or call.
 
 ## Errors
@@ -196,7 +196,7 @@ into the env file themselves, never into chat.
 | HTTP `401` / `403` | Bad or expired key / wrong project, permission or scope | Check the key's project and permissions |
 | `400 INVALID_API_VERSION` | Missing or wrong `Photon-Version` | Send `2026-07-01` |
 | `400 IDEMPOTENCY_KEY_REQUIRED` | A write without a key | Add one key per logical change |
-| `402 ENTITLEMENT_REQUIRED` | Plan or payment card needed | Tell the user; don't buy a plan on your own |
+| `402 ENTITLEMENT_REQUIRED` | Plan or payment card needed | Tell the user; the person adds the card or changes the plan in the dashboard |
 | `409 PROJECT_INITIALIZING` | New project still setting up | Wait `Retry-After`, then retry |
 | `429 RATE_LIMITED` | Rate or sending limit | Wait `Retry-After`; retry with the same key and body |
 

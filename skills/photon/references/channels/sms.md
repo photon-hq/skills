@@ -32,8 +32,9 @@ Where: the person creates, resubmits and assigns brands and campaigns in the das
 settings**, **Compliance**, [10DLC registration](https://app.beta.photon.codes/organization/10dlc)). For
 inspection, the agent may use only the read-only MCP tools (`listTenDlcBrands`, `getTenDlcCampaignFees`,
 `listTenDlcCampaignUseCases`, `listTenDlcCampaigns`, `getTenDlcCampaign`,
-`listTenDlcCampaignReviewHistory`, `getSmsLineCampaignAssignment`). The CLI has no 10DLC commands, and
-entering a personal brand's verification code happens on the dashboard's brand page.
+`listTenDlcCampaignReviewHistory`, `getSmsLineCampaignAssignment`). On the CLI (`photon org 10dlc`, 3.5 and
+later) the agent runs only `list`, `view`, `review-history` and `use-case list`. Entering a personal
+brand's verification code happens on the dashboard's brand page.
 
 Rules for an agent:
 

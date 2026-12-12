@@ -18,8 +18,8 @@ Every command and flag on this page was checked against `photon <command> --help
 - Environment variables
 
 What the CLI can't do: send, list or read messages (there is no `photon message` command), upload
-attachments, 10DLC registration, retry webhook deliveries, or read developer logs. Use MCP or the API for
-those ([SKILL.md](../SKILL.md#what-each-surface-can-do)).
+attachments, retry webhook deliveries, or read developer logs. Use MCP or the API for those
+([SKILL.md](../SKILL.md#what-each-surface-can-do)).
 
 ## Install and update
 
@@ -171,6 +171,11 @@ dashboard. `edit --event` is person-managed because it replaces the whole subscr
 account service keys are person-only (the person performs them in the dashboard or their own terminal;
 the agent must not run them). Read each `--help` first for read-only inspection.
 
+`photon org 10dlc brand|campaign` (CLI 3.5 and later) follows
+[channels/sms.md](channels/sms.md#10dlc-registration): the agent may run only `list`, `view`,
+`review-history` and `use-case list`. Creating, editing, verifying (`brand otp`) and resubmitting are
+person-only.
+
 ## Commands that print a secret
 
 These agent-permitted creation commands print a secret exactly once on stdout. Run one only after the user
@@ -241,10 +246,11 @@ perform. Never retry a person-only purchase, assignment or resource change; the 
   (`CONFIRMATION_REQUIRED`, `PROJECT_NOT_SELECTED`, `ORGANIZATION_NOT_SELECTED`, `LEGACY_COMMAND`,
   `LEGACY_TOKEN`, `AUTH_ENVIRONMENT_KEY_SET`), `4` sign-in needed, `130` Ctrl-C.
 - The CLI asks questions only at a real terminal without `--json`, `--no-input` or `CI`. Otherwise a
-  high-impact command fails with `CONFIRMATION_REQUIRED` and changes nothing until `--yes` is passed.
-  The agent must never pass `--yes` to a person-only purchase, assignment, delete, release, disconnect,
-  revoke, rotate or cancel command; pass `--yes` only on an agent-permitted command (such as an approved
-  operation replay or voice profile update) after the user said yes to that exact change.
+  command that costs money, can't be undone or changes live traffic fails with `CONFIRMATION_REQUIRED`
+  and changes nothing until `--yes` is passed. The agent must never pass `--yes` to a person-only
+  purchase, assignment, delete, release, disconnect, revoke, rotate or cancel command; pass `--yes` only
+  on an agent-permitted command (`photon operation replay` of an approved creation, or
+  `voice profile inbound set` on a profile with assigned lines) after the user said yes to that exact change.
 
 ## Environment variables
 

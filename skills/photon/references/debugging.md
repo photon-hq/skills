@@ -1,8 +1,8 @@
 # Debugging delivery
 
 Diagnose before you change anything. Creating assignments, buying lines, rotating keys or recreating a
-webhook are not fixes to try: purchases, assignments and rotations are person-only, webhook creation needs
-the user's yes, and most hide the real cause.
+webhook are not fixes to try: purchases, assignments, rotations and deleting the old webhook are
+person-only, a new webhook needs the user's yes, and most hide the real cause.
 
 ## Where to look
 

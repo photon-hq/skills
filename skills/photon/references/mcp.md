@@ -80,6 +80,9 @@ changes stay with the person in the dashboard.
 | Debugging | `listDeveloperTraces` (filter by `requestId`), `getDeveloperTrace`, `listDeveloperOtelLogs`, `queryMessageMetrics` |
 | Billing (read) | `getBillingOverview`, `listBillingPlans`, `previewProjectChange`, `getOrganizationBillingOverview` |
 
+A Telegram setup in progress carries its secret setup link in `listOperations` and `getOperation`. Don't
+list operations to look around; read one only when the person names it, and never repeat a link from it.
+
 Not on MCP (hosted or local). Route these elsewhere:
 
 | Job | Use instead |
@@ -111,8 +114,8 @@ assuming one.
 
 The server makes a new idempotency key for each tool call. A second call of `sendMessage` after a timeout
 or an unclear result is a second request and can send twice. Read first (`listMessages` with `createdSince`,
-`listUsers`, `listSpaces`, `listOperations`), then decide. Some writes start a long operation and return
-before it ends: follow it with `getOperation` instead of calling the write again.
+`listUsers`, `listSpaces`), then decide. The writes that start a long operation (purchases, provisioning,
+releases, connections, campaign assignments) are person-only, so the agent has no operation to follow.
 
 ## Local server: `@photon-ai/mcp`
 
