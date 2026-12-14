@@ -24,7 +24,7 @@ https://github.com/photon-hq/api. Docs: [API reference](https://photon.codes/doc
 
 ## Packages
 
-Choose a [supported API date](https://photon.codes/docs/beta/api-reference/versioning.md#supported-versions)
+Choose a [supported API version](https://photon.codes/docs/beta/api-reference/versioning.md#supported-versions)
 that matches your app's request and response types. Each SDK package has a separate entry point per
 date. The examples use `2026-07-01`. Import the client and its types from the same dated entry point;
 the package root provides shared tools such as errors and webhook verification, not a default client.
@@ -277,13 +277,16 @@ export async function startConversation(agentHandle: string, recipientHandle: st
     headers: { idempotencyKey: `space:${key}` },
     body: { platform, participantIds: [agent.id, recipient.id] }, // iMessage: the agent first
   });
-  if (!space) throw new Error("Space creation pending; wait for space.created or space.create.failed");
+  // 202: the Space is still being created. Not an error: wait for `space.created` (send to that Space)
+  // or `space.create.failed` (stop), as described above.
+  if (!space) return { status: "pending" } as const;
   if (space.platform !== platform) throw new Error("Unexpected space platform");
-  return photon.projects.sendMessage({
+  const message = await photon.projects.sendMessage({
     path: { id: projectId! },
     headers: { idempotencyKey: `send:${key}` },
     body: { spaceId: space.id, senderId: agent.id, content: { type: "text", format: "plain", text } },
   });
+  return { status: "sent", message } as const;
 }
 ```
 
@@ -383,7 +386,7 @@ Without an SDK, set `PHOTON_API_VERSION` to the supported date your code targets
 ```sh
 curl https://api.photon.codes/v1/projects/$PHOTON_PROJECT_ID \
   -H "Authorization: Bearer $PHOTON_API_KEY" \
-  -H "Photon-Version: ${PHOTON_API_VERSION:?Choose a supported API date}"
+  -H "Photon-Version: ${PHOTON_API_VERSION:?Choose a supported API version}"
 ```
 
 Timestamps are RFC 3339 in UTC (`2026-01-01T00:00:00Z`).
