@@ -162,14 +162,14 @@ photon project webhook api-version list --project <pho_prj_...> --json     # "se
 photon event-type list --api-version 2026-07-01 --json                     # no sign-in needed
 photon project webhook list|view <pho_whd_...> --project <pho_prj_...> --json
 photon project webhook create --name <name> --url https://... --api-version 2026-07-01 \
-  --event message.received [--status disabled] [--idempotency-key <key>] --project <pho_prj_...> --json   # secret once
-photon project webhook edit <pho_whd_...> --status enabled|disabled --project <pho_prj_...>
+  --event message.received [--status disabled] [--idempotency-key <key>] --project <pho_prj_...> --yes --json   # secret once
+photon project webhook edit <pho_whd_...> --status enabled|disabled --project <pho_prj_...> --yes
 # Create it disabled while the receiver isn't deployed yet, so failed deliveries don't pile up; enable it once
 # an unsigned POST to the public URL returns 400.
 ```
 
 `--all-events` subscribes to every event type in the destination's API version. A destination keeps its
-API version until someone changes it, and only while it is disabled; a retired version disables it
+API version until someone changes it, which is allowed only while it is disabled; a retired version disables it
 ([events.md](events.md#change-a-destinations-api-version)). To upgrade without a gap, run a second
 destination on the new version with its own route and secret key, verify it, then ask the person to
 remove the old one in the dashboard.
@@ -205,7 +205,7 @@ OAuth client secret creation and all secret rotation commands are person-only; t
 ```sh
 set -o pipefail
 photon project webhook create --project <pho_prj_...> --name my-agent --url https://example.com/photon \
-  --api-version 2026-07-01 --event message.received --json \
+  --api-version 2026-07-01 --event message.received --yes --json \
   | node <this skill>/scripts/store-secret.mjs --field signingSecret --key PHOTON_WEBHOOK_SECRET --file .env.local
 ```
 

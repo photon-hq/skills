@@ -71,7 +71,7 @@ Ask the user first: a destination is a change, and its `whsec_...` signing secre
    ```sh
    set -o pipefail
    photon project webhook create --project <pho_prj_...> --name my-agent --url https://example.com/photon \
-     --api-version 2026-07-01 --event message.received --json \
+     --api-version 2026-07-01 --event message.received --yes --json \
      | node <this skill>/scripts/store-secret.mjs --field signingSecret --key PHOTON_WEBHOOK_SECRET --file .env.local
    ```
 
@@ -139,7 +139,7 @@ export async function POST(request: Request): Promise<Response> {
 - Headers: `webhook-id` (the event's `id`, unchanged across retries; your dedup key), `webhook-timestamp`
   (per attempt), `webhook-signature` (one or more `v1,<base64>`, HMAC-SHA256 over `id.timestamp.body`).
   During a secret rotation Photon signs with both secrets, so either verifies. Deliveries carry no
-  `Photon-Version` header: the signed body's `apiVersion` is the destination's API version.
+  `Photon-Version` header: the signed body's `apiVersion` is the version the event was rendered in.
 - Don't disable verification to make a test pass.
 - The worker that reads the durable store must run `isAllowedMessageEvent` again before any model or tool
   handles a queued `message.received`, including events saved before this filter was deployed. Quarantine
@@ -154,7 +154,7 @@ export async function POST(request: Request): Promise<Response> {
   disables it at once. If losing an event matters, watch for failed deliveries and a disabled destination,
   and reconcile with `listMessages`. Other `4xx` and any
   redirect stop that delivery without retry.
-- A disabled destination says why in `disabledReason.code`: `turned_off` (someone disabled it),
+- A disabled destination says why in `disabledReason.code`: `turned_off` (disabled by someone, or before Photon recorded reasons),
   `delivery_failures`, `receiver_gone` (the endpoint returned `410`), or `api_version_retired` (see below).
   Fix the cause, then enable it (ask first).
 - Order holds only within one destination and one event type.
@@ -173,9 +173,11 @@ export async function POST(request: Request): Promise<Response> {
 
 [Move to a newer API version](https://photon.codes/docs/beta/message-delivery/webhook.md#move-to-a-newer-api-version).
 A destination stays on the API version it was given until someone changes it; upgrading an SDK or
-`Photon-Version` doesn't. Deploy a receiver that parses the new version first, then, after the user says yes:
+`Photon-Version` doesn't. Deploy a receiver that parses the new version first, and keep it parsing the old one:
+events queued before the change, such as retries, still arrive in it. Then, after the user says yes:
 
-- **No gap:** create a second destination on the new version with its own route (for example
+- **No gap:** create a second destination on the new version with the same event types as the old one
+  (check each exists in the new version's [event catalog](#event-catalog)), its own route (for example
   `/photon/v2`) and its own secret: pipe `signingSecret` into a second key such as
   `PHOTON_WEBHOOK_SECRET_NEXT`, never over `PHOTON_WEBHOOK_SECRET`, and verify each route with its own
   secret. Verify it receives, then the person deletes the old one. Deduplicate on `webhook-id`, which is
@@ -276,8 +278,8 @@ Rules:
   successfully processed cursor and an explicit `apiVersion`, and nothing else first: the server closes a
   connection that hasn't subscribed within a few seconds (`subscribe_timeout`). A `subscribe` without
   `apiVersion` is rejected; nothing picks one for you. Check that the acknowledgement's `apiVersion` is the
-  one you asked for. Use the default namespace; the project goes in `path`. The `/v1` in the path is the
-  frame format, not the API version.
+  one you asked for. Use the default namespace; the project goes in `path`. The `/v1` in the path stays
+  the same for every API version; `apiVersion` picks the event format.
 - Cursors are opaque and can have gaps. If the last processed cursor is `42`, subscribe with `42`, not
   `43`. Never reset to `0` on reconnect. Store one cursor per project and per consumer, outside Git.
 - Process deliveries one at a time and save the cursor only after the handler succeeds. On a failure, stop
