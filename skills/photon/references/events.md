@@ -175,12 +175,13 @@ export async function POST(request: Request): Promise<Response> {
 A destination stays on the API version it was given until someone changes it; upgrading an SDK or
 `Photon-Version` doesn't. Deploy a receiver that parses the new version first, and keep it parsing the old one:
 events queued before the change, such as retries, still arrive in it. Check that each of the destination's
-`enabledEvents` exists in the new version's [event catalog](#event-catalog); if one doesn't, ask the user
-before dropping it. A type missing from the new version returns `400 INVALID_ARGUMENT`, so for an
-in-place change send the new `enabledEvents` in the same request. Then, after the user says yes:
+`enabledEvents` exists in the new version's [event catalog](#event-catalog); `["*"]` needs no check, because
+it covers every type in whichever version the destination is on. A request that keeps a type the new
+version lacks returns `400 INVALID_ARGUMENT`, so tell the user which types would be dropped.
+Then, after the user says yes:
 
-- **No gap:** create a second destination on the new version with the same event types, its own
-  route (for example `/photon/v2`) and its own secret: pipe `signingSecret` into a second key such as
+- **No gap:** create a second destination on the new version with the event types you checked, its
+  own route (for example `/photon/v2`) and its own secret: pipe `signingSecret` into a second key such as
   `PHOTON_WEBHOOK_SECRET_NEXT`, never over `PHOTON_WEBHOOK_SECRET`, and verify each route with its own
   secret. Verify it receives, then the person deletes the old one. Deduplicate on `webhook-id`, which is
   the same on both.
@@ -190,7 +191,9 @@ in-place change send the new `enabledEvents` in the same request. Then, after th
   disabled, `{"apiVersion": "<new>", "status": "enabled"}` does both. Events produced while it is disabled,
   and queued events that come due then, are dropped. The first request is accepted because the
   destination is disabled after it; a change that leaves the destination enabled before and after
-  returns `409 WEBHOOK_DESTINATION_NOT_DISABLED`.
+  returns `409 WEBHOOK_DESTINATION_NOT_DISABLED`. If the event list has to change too, the person makes
+  this change in the dashboard: replacing `enabledEvents` is person-managed, and the new list goes in
+  the request that sends `apiVersion`.
 
 When an API version is retired, Photon disables every destination still on it, and never moves one to
 another version for you. The destination shows `disabledReason.code: "api_version_retired"` with

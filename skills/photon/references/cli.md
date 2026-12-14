@@ -173,7 +173,8 @@ API version until someone changes it, which is allowed only while it is disabled
 ([events.md](events.md#change-a-destinations-api-version)). To upgrade without a gap, run a second
 destination on the new version with its own route and secret key, verify it, then ask the person to
 remove the old one in the dashboard.
-`edit --event` is person-managed because it replaces the whole subscription.
+`edit --event` is person-managed because it replaces the whole subscription; so is an in-place version
+change that also changes the event list.
 
 ### Other groups
 
