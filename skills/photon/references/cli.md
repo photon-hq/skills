@@ -171,7 +171,8 @@ photon project webhook edit <pho_whd_...> --status enabled|disabled --project <p
 `--all-events` subscribes to every event type in the destination's API version. A destination keeps its
 API version until someone changes it, and only while it is disabled; a retired version disables it
 ([events.md](events.md#change-a-destinations-api-version)). To upgrade without a gap, run a second
-destination on the new version, verify it, then ask the person to remove the old one in the dashboard.
+destination on the new version with its own route and secret key, verify it, then ask the person to
+remove the old one in the dashboard.
 `edit --event` is person-managed because it replaces the whole subscription.
 
 ### Other groups
