@@ -211,8 +211,9 @@ support@photon.codes.
 ## Keeping current
 
 - If a command or field in this skill is refused, update the skill (`npx skills update photon`) and the
-  CLI (`photon update`), then check `photon <command> --help` and https://api.photon.codes/openapi.json:
-  for flags and fields, the live CLI help and the API contract win.
+  CLI (`photon update`), then check `photon <command> --help` and the API contract for your API version,
+  `https://api.photon.codes/openapi.json?version=<API version>` (for example `?version=2026-07-01`): for
+  flags and fields, the live CLI help and that contract win.
 - For a detail this skill doesn't cover, read the docs page's `.md` (indexed at
   https://photon.codes/docs/beta/llms.txt), or search the Beta docs MCP server at
   `https://photon.codes/docs/beta/mcp` (`https://mcp.photon.codes/mcp` is the authenticated REST API MCP

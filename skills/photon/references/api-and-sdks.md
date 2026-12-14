@@ -1,7 +1,8 @@
 # Photon API and clients
 
 REST over JSON at `https://api.photon.codes`, every endpoint under `/v1`. The clients are generated from
-the public OpenAPI contract (https://api.photon.codes/openapi.json) and live in
+the public OpenAPI contract, one per API version
+(`https://api.photon.codes/openapi.json?version=2026-07-01`), and live in
 https://github.com/photon-hq/api. Docs: [API reference](https://photon.codes/docs/beta/api-reference/index.md),
 [API clients](https://photon.codes/docs/beta/api-client/index.md).
 
@@ -315,7 +316,8 @@ MCP has no attachment tools; the CLI has no message commands.
 A message's `status` is `received` (inbound), then for outbound `dispatched`, `accepted`, `delivered` or
 `failed`. A failed message carries `failure` with a `code` and `message`. Read it with `getMessage` or
 `listMessages` (both need `project:read`). The documented webhook event is `message.received`; list the
-live catalog with `photon project webhook event-type list` before relying on any other event. Debugging a
+catalog for your API version with `photon event-type list --api-version <date>` before relying on any
+other event. Debugging a
 message that didn't arrive: [debugging.md](debugging.md).
 
 ## Pagination
