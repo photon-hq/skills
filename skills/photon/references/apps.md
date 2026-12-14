@@ -89,8 +89,8 @@ An App can also be described by a manifest on its own domain instead of being re
   their retries) still arrive on the earlier version. Every type in `eventSubscription.events` must exist
   in the new version; changes to event types, the event URL or permissions still wait for admin approval.
 - `eventDelivery` on an installation read is `"deliverable"` when at least one approved event type exists
-  in the App's API version and has its permission, `"undeliverable"` when none does (an admin approves an
-  update or restores a permission, or the App moves to a version that has one), and `null` without an
+  in the App's API version and has its permission, `"undeliverable"` when none does (until an admin approves
+  an update or restores a permission, or the App moves to a version that has one), and `null` without an
   approved event subscription.
 - When the App's API version is retired, Photon stops delivering to its installations; moving the App to a
   supported version resumes them.

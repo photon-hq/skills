@@ -180,9 +180,9 @@ it covers every type in whichever version the destination is on. A request that 
 version lacks returns `400 INVALID_ARGUMENT`, so tell the user which types would be dropped.
 Then, after the user says yes:
 
-- **No gap:** create a second destination on the new version with the event types you checked, or
-  `--all-events` again for `["*"]`, its own route (for example `/photon/v2`) and its own secret: pipe
-  `signingSecret` into a second key such as `PHOTON_WEBHOOK_SECRET_NEXT`, never over
+- **No gap:** create a second destination on the new version with the event types you checked (or
+  `--all-events` if the old one has `["*"]`), its own route (for example `/photon/v2`) and its own
+  secret: pipe `signingSecret` into a second key such as `PHOTON_WEBHOOK_SECRET_NEXT`, never over
   `PHOTON_WEBHOOK_SECRET`, and verify each route with its own secret. Verify it receives, then the
   person deletes the old one. Deduplicate on `webhook-id`, which is the same on both.
 - **In place** (same ID, URL and secret), in the dashboard or with `updateWebhookDestination`: the API
