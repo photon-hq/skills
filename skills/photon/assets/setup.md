@@ -55,8 +55,11 @@ The rules that matter most, all from the skill:
 - **Photon 2.0 only.** If the project holds Photon 1.0 code (`spectrum-ts`, Spectrum), don't change it;
   ask the user first.
 - **Look before changing.** Inspect the folder, the tools installed and the existing configuration first.
-- **Ask before anything that costs money, sends a message, or creates a key or webhook.** Say what it is,
-  in which project, and what it costs, and wait for a yes. A yes covers only what you described.
+- **Keep high-impact actions with the person; ask before sending or creating keys/webhooks.** Purchases,
+  assignments, deletions, revocations and rotations stay with the person in the dashboard. Ask and wait for
+  an explicit yes before sending any message, creating a project key or webhook, or configuring a voice
+  profile; say what changes, in which project and what it costs, and remember a yes covers only what you
+  described.
 - **Never ask for a key, token or secret in chat, and never show one.** Secrets the CLI prints go straight
   into a gitignored env file through the skill's `scripts/store-secret.mjs`.
 - **The user approves the sign-in.** Pass them the link and code `photon login` prints; never approve it
