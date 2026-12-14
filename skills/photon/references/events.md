@@ -174,20 +174,23 @@ export async function POST(request: Request): Promise<Response> {
 [Move to a newer API version](https://photon.codes/docs/beta/message-delivery/webhook.md#move-to-a-newer-api-version).
 A destination stays on the API version it was given until someone changes it; upgrading an SDK or
 `Photon-Version` doesn't. Deploy a receiver that parses the new version first, and keep it parsing the old one:
-events queued before the change, such as retries, still arrive in it. Then, after the user says yes:
+events queued before the change, such as retries, still arrive in it. Check that each of the destination's
+`enabledEvents` exists in the new version's [event catalog](#event-catalog); if one doesn't, ask the user
+before dropping it. A type missing from the new version returns `400 INVALID_ARGUMENT`, so for an
+in-place change send the new `enabledEvents` in the same request. Then, after the user says yes:
 
-- **No gap:** create a second destination on the new version with the same event types as the old one
-  (check each exists in the new version's [event catalog](#event-catalog)), its own route (for example
-  `/photon/v2`) and its own secret: pipe `signingSecret` into a second key such as
+- **No gap:** create a second destination on the new version with the same event types, its own
+  route (for example `/photon/v2`) and its own secret: pipe `signingSecret` into a second key such as
   `PHOTON_WEBHOOK_SECRET_NEXT`, never over `PHOTON_WEBHOOK_SECRET`, and verify each route with its own
   secret. Verify it receives, then the person deletes the old one. Deduplicate on `webhook-id`, which is
   the same on both.
 - **In place** (same ID, URL and secret), in the dashboard or with `updateWebhookDestination`: the API
   version changes only while the destination is disabled. Send `{"apiVersion": "<new>", "status":
   "disabled"}`, then `{"status": "enabled"}` once the receiver is ready; on a destination that is already
-  disabled, `{"apiVersion": "<new>", "status": "enabled"}` does both. Events produced while it is disabled
-  are dropped. The first request is accepted because the destination is disabled after it; a change that
-  leaves the destination enabled before and after returns `409 WEBHOOK_DESTINATION_NOT_DISABLED`.
+  disabled, `{"apiVersion": "<new>", "status": "enabled"}` does both. Events produced while it is disabled,
+  and queued events that come due then, are dropped. The first request is accepted because the
+  destination is disabled after it; a change that leaves the destination enabled before and after
+  returns `409 WEBHOOK_DESTINATION_NOT_DISABLED`.
 
 When an API version is retired, Photon disables every destination still on it, and never moves one to
 another version for you. The destination shows `disabledReason.code: "api_version_retired"` with
@@ -232,7 +235,7 @@ const socket = io("https://api.photon.codes", {
 socket.on("connect", () => {
   socket.timeout(10_000).emit("subscribe", { startSeq: cursor, apiVersion: "2026-07-01" }, (error: unknown, result: any) => {
     if (error) { socket.io.engine.close(); return; }
-    if (!result.ok) console.error(result.error.code);
+    if (!result.ok) console.error(result.error.code, result.error.reason, result.error.supportedVersions);
   });
 });
 socket.on("disconnect", () => { epoch++; });

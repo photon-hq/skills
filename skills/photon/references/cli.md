@@ -261,8 +261,9 @@ perform. Never retry a person-only purchase, assignment or resource change; the 
   command that costs money, can't be undone or changes live traffic fails with `CONFIRMATION_REQUIRED`
   and changes nothing until `--yes` is passed. The agent must never pass `--yes` to a person-only
   purchase, assignment, delete, release, disconnect, revoke, rotate or cancel command; pass `--yes` only
-  on an agent-permitted command (`photon operation replay` of an approved creation, or
-  `voice profile inbound set` on a profile with assigned lines) after the user said yes to that exact change.
+  on an agent-permitted command (`photon operation replay` of an approved creation,
+  `voice profile inbound set` on a profile with assigned lines, `project webhook create`, or
+  `project webhook edit --status`) after the user said yes to that exact change.
 
 ## Environment variables
 
