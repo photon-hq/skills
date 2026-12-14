@@ -31,10 +31,10 @@ the package root provides shared tools such as errors and webhook verification, 
 
 | Language | Install | Import | Needs |
 | --- | --- | --- | --- |
-| TypeScript | `npm install @photon-ai/api` | `import { Photon } from "@photon-ai/api/2026-07-01"` | Node.js 22+ |
+| TypeScript | `npm install @photon-ai/api` | `import { Photon } from "@photon-ai/api/2026-07-01"` (ES module) | Node.js 22+ |
 | Python | `pip install photonhq-api` | `from photon_api.v2026_07_01 import Photon` (also `AsyncPhoton`) | Python 3.11+ |
 | Rust | `cargo add photonhq-api --features v2026_07_01` and `cargo add tokio --features macros,rt-multi-thread` | `use photon_ai_api::v2026_07_01::PhotonClientBuilder;` | Rust 1.88+, Tokio |
-| Go | `go get github.com/photon-hq/api/packages/go` | `import sdk "github.com/photon-hq/api/packages/go/v20260701"` | Go 1.25+ |
+| Go | `go get github.com/photon-hq/api/packages/go` | `import sdk "github.com/photon-hq/api/packages/go/v20260701"`; errors from `photonapi` (`github.com/photon-hq/api/packages/go`) | Go 1.25+ |
 
 The client sends its date as `Photon-Version` on every request, replacing any value you supply.
 To change dates, switch imports (and the Rust feature) and check your calls against the new types.
@@ -286,7 +286,7 @@ export async function startConversation(agentHandle: string, recipientHandle: st
     headers: { idempotencyKey: `send:${key}` },
     body: { spaceId: space.id, senderId: agent.id, content: { type: "text", format: "plain", text } },
   });
-  return { status: "sent", message } as const;
+  return { status: "accepted", message } as const; // 202: accepted, not yet delivered
 }
 ```
 
@@ -295,15 +295,14 @@ The Chat SDK adapter does the same with `openDM` ([chat-sdk.md](chat-sdk.md#thre
 ## Attachments, reactions, edits, typing and read receipts
 
 Use `sendMessage` with the corresponding `content` type. Check the Send a Message page for what each
-channel accepts.
+channel accepts; a type the channel doesn't take answers `422 UNSUPPORTED_CONTENT`.
 
 | Do | How |
 | --- | --- |
-| Send a file | Upload it with `uploadAttachment` ([request format](https://photon.codes/docs/beta/api-client/sdk/projects/upload-attachment.md); idempotency key required), then send `{ type: "attachment", attachmentId }` |
+| Send a file | Upload it with `uploadAttachment` ([request format](https://photon.codes/docs/beta/api-client/sdk/projects/upload-attachment.md)), then send `{ type: "attachment", attachmentId }` |
 | Read a received file | `downloadAttachment` with the attachment's ID (needs `project:read`) |
 | React | `{ type: "reaction", reaction: "👍" }` with `parentMessageId` set to the message |
 | Take a reaction back | `{ type: "message.delete" }` with `parentMessageId` set to the reaction message |
-| Edit a sent message | `{ type: "message.update", content: { type: "text", format: "plain", text } }` with `parentMessageId` set to the message |
 | Unsend | `{ type: "message.delete" }` with `parentMessageId` set to the message |
 | Typing | `{ type: "typing", active: true }`; `false` to stop |
 | Read receipt | `{ type: "message.read" }` with `parentMessageId` set to the incoming message ID |
@@ -320,8 +319,7 @@ A message's `status` is `received` (inbound), then for outbound `dispatched`, `a
 `failed`. A failed message carries `failure` with a `code` and `message`. Read it with `getMessage` or
 `listMessages` (both need `project:read`). The documented webhook event is `message.received`; list the
 catalog for your API version with `photon event-type list --api-version <date>` before relying on any
-other event. Debugging a
-message that didn't arrive: [debugging.md](debugging.md).
+other event. Debugging a message that didn't arrive: [debugging.md](debugging.md).
 
 ## Pagination
 

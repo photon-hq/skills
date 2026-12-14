@@ -198,7 +198,6 @@ into the env file themselves, never into chat.
 | HTTP `401` / `403` | Bad or expired key / wrong project, permission or scope | Check the key's project and permissions |
 | `400 INVALID_API_VERSION` | Missing or invalid API version | Pick one from the error's `supportedVersions`: the SDK takes its entry point; raw HTTP sets `Photon-Version` (for example `PHOTON_API_VERSION`) |
 | `410 RETIRED_API_VERSION` | The API version has retired | Pick a replacement from the error's `supportedVersions` and migrate: the SDK to its entry point, raw HTTP to that `Photon-Version` |
-| `400 IDEMPOTENCY_KEY_REQUIRED` | A write without a key | Add one key per logical change |
 | `402 ENTITLEMENT_REQUIRED` | Plan or payment card needed | Tell the user; don't buy a plan on your own |
 | `409 PROJECT_INITIALIZING` | New project still setting up | Wait `Retry-After`, then retry |
 | `429 RATE_LIMITED` | Rate or sending limit | Wait `Retry-After`; retry with the same key and body |

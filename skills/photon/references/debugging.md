@@ -43,7 +43,7 @@ Quote the `requestId` when the user contacts support@photon.codes.
   sync. A `400` from your own verifier shows in Event Deliveries.
 - A firewall in front of the route allows Photon's addresses (`listWebhookEgressAddresses`).
 - A delivery still waiting can be retried at once with the API's `retryWebhookDelivery` (with its
-  `eventId` and an idempotency key); the CLI and MCP can't.
+  `eventId`); the CLI and MCP can't.
 
 ## The event stream doesn't connect
 
