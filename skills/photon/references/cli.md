@@ -48,8 +48,17 @@ photon update --json                  # update a global npm, pnpm, Yarn or Bun i
 | `--no-input` | Never ask a question; fail and name the flag that supplies the answer |
 | `--project <project>` | Project for this command (or `PHOTON_PROJECT_ID`) |
 | `--org <org>` | Organization for this command (or `PHOTON_ORGANIZATION_ID`) |
+| `--photon-version <date>` | API version (`Photon-Version`) for this command's requests (or `PHOTON_API_VERSION`) |
 | `--debug` | Sanitized HTTP and error diagnostics |
 | `--no-color` | Plain output |
+
+Each CLI release sends the newest API version in Photon's catalog (`latest`, or the newest `preview` while
+there is no `latest`); an API version is a date such as `2026-07-01`. Upgrade the CLI to move to a newer
+one. `--photon-version` overrides it, then `PHOTON_API_VERSION`; `photon auth status` (without `--json`)
+prints the date and its source (`default`, `flag` or `env`). A `400 INVALID_API_VERSION` or
+`410 RETIRED_API_VERSION` names the date sent and the supported ones: without an override, upgrade the
+CLI; with one, pick a supported date.
+This only sets the request format: a webhook destination's `--api-version` is its event API version.
 
 ## Sign in
 
@@ -149,8 +158,8 @@ handles key rotation and revocation in the dashboard after deploying and verifyi
 [Webhooks](https://photon.codes/docs/beta/cli/projects/webhooks.md)
 
 ```sh
-photon project webhook api-version list --project <pho_prj_...> --json     # "selectable": true
-photon project webhook event-type list --api-version 2026-07-01 --project <pho_prj_...> --json
+photon project webhook api-version list --project <pho_prj_...> --json     # "selectable": true, status
+photon event-type list --api-version 2026-07-01 --json                     # no sign-in needed
 photon project webhook list|view <pho_whd_...> --project <pho_prj_...> --json
 photon project webhook create --name <name> --url https://... --api-version 2026-07-01 \
   --event message.received [--status disabled] [--idempotency-key <key>] --project <pho_prj_...> --json   # secret once
@@ -159,9 +168,11 @@ photon project webhook edit <pho_whd_...> --status enabled|disabled --project <p
 # an unsigned POST to the public URL returns 400.
 ```
 
-`--all-events` subscribes to every event type. A destination's API version is fixed; to upgrade, run a
-second destination on the new version, verify it, then ask the person to remove the old one in the
-dashboard. `edit --event` is person-managed because it replaces the whole subscription.
+`--all-events` subscribes to every event type in the destination's API version. A destination keeps its
+API version until someone changes it, and only while it is disabled; a retired version disables it
+([events.md](events.md#change-a-destinations-api-version)). To upgrade without a gap, run a second
+destination on the new version, verify it, then ask the person to remove the old one in the dashboard.
+`edit --event` is person-managed because it replaces the whole subscription.
 
 ### Other groups
 
@@ -259,7 +270,7 @@ perform. Never retry a person-only purchase, assignment or resource change; the 
 | `PHOTON_API_TOKEN` | A key every command uses instead of the stored sign-in |
 | `PHOTON_PROJECT_ID` | Project, below `--project` |
 | `PHOTON_ORGANIZATION_ID` | Organization, below `--org` |
-| `PHOTON_API_VERSION` | Overrides the `Photon-Version` the CLI sends (default `2026-07-01`) |
+| `PHOTON_API_VERSION` | API version for requests, below `--photon-version` (default: the release's newest) |
 | `PHOTON_NO_INPUT` | Same as `--no-input` |
 | `PHOTON_NO_UPDATE_NOTIFIER` | Turns off the daily update check |
 | `CI` | No questions, no spinner, no update check |
