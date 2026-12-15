@@ -186,15 +186,16 @@ Then, after the user says yes:
   secret: pipe `signingSecret` into a second key such as `PHOTON_WEBHOOK_SECRET_NEXT`, never over
   `PHOTON_WEBHOOK_SECRET`, and verify each route with its own secret. Verify it receives, then the
   person deletes the old one. Deduplicate on `webhook-id`, which is the same on both.
-- **In place** (same ID, URL and secret), in the dashboard or with `updateWebhookDestination`: the API
-  version changes only while the destination is disabled. Send `{"apiVersion": "<new>", "status":
-  "disabled"}`, then `{"status": "enabled"}` once the receiver is ready; on a destination that is already
-  disabled, `{"apiVersion": "<new>", "status": "enabled"}` does both. Events produced while it is disabled,
-  and queued events that come due then, are dropped. The first request is accepted because the
-  destination is disabled after it; a change that leaves the destination enabled before and after
-  returns `409 WEBHOOK_DESTINATION_NOT_DISABLED`. If the event list has to change too, the person makes
-  this change in the dashboard: replacing `enabledEvents` is person-managed, and the new list goes in
-  the request that sends `apiVersion`.
+- **In place** (same ID, URL and secret), in the dashboard or with `updateWebhookDestination`
+  (`apiVersion` on that request needs `@photon-ai/api` 0.14.0 or later): the API version changes only
+  while the destination is disabled. Send `{"apiVersion": "<new>", "status": "disabled"}`, then
+  `{"status": "enabled"}` once the receiver is ready; on a destination that is already disabled,
+  `{"apiVersion": "<new>", "status": "enabled"}` does both. Events produced while it is disabled, and
+  queued events that come due then, are dropped. The first request is accepted because the destination
+  is disabled after it; a change that leaves the destination enabled before and after returns
+  `409 WEBHOOK_DESTINATION_NOT_DISABLED`. If the event list has to change too, the person makes this
+  change in the dashboard: replacing `enabledEvents` is person-managed, and the new list goes in the
+  request that sends `apiVersion`.
 
 When an API version is retired, Photon disables every destination still on it, and never moves one to
 another version for you. The destination shows `disabledReason.code: "api_version_retired"` with
@@ -203,8 +204,9 @@ disabled stays as it was and keeps its `disabledReason`. Enabling a destination 
 changing its events returns `409 WEBHOOK_API_VERSION_RETIRED` unless the same request moves it to a
 supported version. `photon project webhook api-version list --json` shows each version's `status`,
 `selectable`, `successor` and `retirement`. Decide by `selectable`, not by `status`: CLI 3.7.0 shows
-`preview`, `latest`, `maintain`, or `deprecated` for a date you can no longer choose. Once Photon marks
-a date `retired`, 3.7.0 fails this command with `API_PROTOCOL_ERROR`; update the CLI.
+`preview`, `latest` or `maintain` for a date you can choose, and `deprecated` for one you can't. Once
+Photon marks a date `retired`, 3.7.0 fails this command with `API_PROTOCOL_ERROR`; update the CLI, or
+read the raw list with `photon api /v1/projects/<pho_prj_...>/webhooks/api-versions`.
 
 ## WebSocket stream (Socket.IO)
 
