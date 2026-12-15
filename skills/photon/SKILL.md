@@ -28,7 +28,7 @@ the Photon MCP server. Docs: https://photon.codes/docs/beta/get-started/introduc
 
 | Item | Photon 2.0 |
 | --- | --- |
-| API | `https://api.photon.codes`, every endpoint under `/v1`. Send `Photon-Version: 2026-07-01` on every request |
+| API | `https://api.photon.codes`, every endpoint under `/v1`. Choose a [supported API version](https://photon.codes/docs/beta/api-reference/versioning.md#supported-versions) |
 | Hosted MCP server | `https://mcp.photon.codes/mcp` (authenticated REST API tools; Streamable HTTP, OAuth, nothing to install) |
 | Local MCP server | npm `@photon-ai/mcp` (stdio, Node.js 22+, account service key) |
 | Docs MCP server | `https://photon.codes/docs/beta/mcp` (unauthenticated Beta docs search; Streamable HTTP) |
@@ -174,9 +174,11 @@ into the env file themselves, never into chat.
 - Add `--json` to every `photon` command and branch on `error.code`; follow `error.next`, and a step with
   `"person": true` goes to the user. Before using a flag that isn't in [cli.md](references/cli.md),
   confirm it with `photon <command> --help`.
-- In code: send `Photon-Version: 2026-07-01` (the clients don't add it), an idempotency key on every
-  write that takes one (one key per logical change, reused on retry, never client-wide), and treat `202`
-  as "accepted", not delivered.
+- Import the client and types for the API version your app uses, for example `@photon-ai/api/2026-07-01`
+  or `photon_api.v2026_07_01`. The SDK sends that date as `Photon-Version`. To change dates, change
+  the import, not the header. See [api-and-sdks.md](references/api-and-sdks.md#packages).
+- Use an idempotency key on every write that takes one (one key per logical change, reused on retry,
+  never client-wide), and treat `202` as "accepted", not delivered.
 - Reply with the incoming message's `space.id`, `receivedBy.id` and `id` as `spaceId`, `senderId` and
   `parentMessageId`, and the key `reply:<incoming message id>`.
 - **MCP writes are not safely retryable.** The MCP server makes a new idempotency key for every tool call,
@@ -194,8 +196,8 @@ into the env file themselves, never into chat.
 | `LEGACY_COMMAND`, `LEGACY_TOKEN` (exit 2) | A 1.0 command or 1.0 credential | Don't follow its `next` step here; see [migrate-from-1.md](references/migrate-from-1.md) |
 | `CONFIRMATION_REQUIRED` (exit 2) | Needs `--yes` | Nothing changed; hand person-only actions to the user, or ask before passing `--yes` on an agent-permitted write |
 | HTTP `401` / `403` | Bad or expired key / wrong project, permission or scope | Check the key's project and permissions |
-| `400 INVALID_API_VERSION` | Missing or wrong `Photon-Version` | Send `2026-07-01` |
-| `400 IDEMPOTENCY_KEY_REQUIRED` | A write without a key | Add one key per logical change |
+| `400 INVALID_API_VERSION` | Missing or invalid API version | Pick one from the error's `supportedVersions`: the SDK takes its entry point; raw HTTP sets `Photon-Version` (for example `PHOTON_API_VERSION`) |
+| `410 RETIRED_API_VERSION` | The API version has retired | Pick a replacement from the error's `supportedVersions` and migrate: the SDK to its entry point, raw HTTP to that `Photon-Version` |
 | `402 ENTITLEMENT_REQUIRED` | Plan or payment card needed | Tell the user; the person adds the card or changes the plan in the dashboard |
 | `409 PROJECT_INITIALIZING` | New project still setting up | Wait `Retry-After`, then retry |
 | `429 RATE_LIMITED` | Rate or sending limit | Wait `Retry-After`; retry with the same key and body |
@@ -208,8 +210,9 @@ support@photon.codes.
 ## Keeping current
 
 - If a command or field in this skill is refused, update the skill (`npx skills update photon`) and the
-  CLI (`photon update`), then check `photon <command> --help` and https://api.photon.codes/openapi.json:
-  for flags and fields, the live CLI help and the API contract win.
+  CLI (`photon update`), then check `photon <command> --help` and the API contract for your API version,
+  `https://api.photon.codes/openapi.json?version=<API version>` (for example `?version=2026-07-01`): for
+  flags and fields, the live CLI help and that contract win.
 - For a detail this skill doesn't cover, read the docs page's `.md` (indexed at
   https://photon.codes/docs/beta/llms.txt), or search the Beta docs MCP server at
   `https://photon.codes/docs/beta/mcp` (`https://mcp.photon.codes/mcp` is the authenticated REST API MCP

@@ -44,7 +44,7 @@ Quote the `requestId` when the user contacts support@photon.codes.
   sync. A `400` from your own verifier shows in Event Deliveries.
 - A firewall in front of the route allows Photon's addresses (`listWebhookEgressAddresses`).
 - A delivery still waiting can be retried at once with the API's `retryWebhookDelivery` (with its
-  `eventId` and an idempotency key); the CLI and MCP can't.
+  `eventId`); the CLI and MCP can't.
 
 ## The event stream doesn't connect
 
@@ -94,7 +94,8 @@ first, direct conversations only, no groups): they decide what the agent can do 
 | `TELEGRAM_BOT_ALREADY_CONNECTED` | 409 | One bot per project | The person disconnects the old bot in the dashboard |
 | `WHATSAPP_PERSONAL_NOT_AVAILABLE` | 403 | Personal WhatsApp isn't released | Use WhatsApp Business |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | One key used for a different request | Use a new key for a new logical change |
-| `INVALID_API_VERSION` | 400 | Missing or wrong `Photon-Version` | Send `2026-07-01` |
+| `INVALID_API_VERSION` | 400 | Missing or invalid API version | Pick one from the error's `supportedVersions`: the SDK takes its [entry point](api-and-sdks.md#packages); raw HTTP sets `Photon-Version` (for example `PHOTON_API_VERSION`) |
+| `RETIRED_API_VERSION` | 410 | The API version has retired | Pick a replacement from the error's `supportedVersions` and migrate: the SDK to its [entry point](api-and-sdks.md#packages), raw HTTP to that `Photon-Version` |
 | `INSUFFICIENT_SCOPE` | 403 | An OAuth token lacks the scope | Request the scope in the sign-in |
 
 All codes: [Problem catalog](https://photon.codes/docs/beta/api-reference/problems/catalog.md).
