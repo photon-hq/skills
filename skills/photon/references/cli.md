@@ -18,7 +18,7 @@ Use `@photon-ai/cli` 3.7.0 or later for the API version options shown here. For 
 - Environment variables
 
 This skill doesn't use the CLI to send, list or read messages, upload attachments, retry webhook
-deliveries or read developer logs (3.7.0 has beta commands for some of these). Use MCP or the API for those
+deliveries or read developer logs (3.7.0 has beta commands for each of these). Use MCP or the API for those
 ([SKILL.md](../SKILL.md#what-each-surface-can-do)).
 
 ## Install and update
@@ -158,7 +158,7 @@ handles key rotation and revocation in the dashboard after deploying and verifyi
 
 ```sh
 photon project webhook api-version list --project <pho_prj_...> --json     # "selectable": true, status
-photon event-type list --api-version 2026-07-01 --json                     # no sign-in needed
+photon event-type list --api-version 2026-07-01 --json                     # beta; no sign-in needed
 photon project webhook list|view <pho_whd_...> --project <pho_prj_...> --json
 photon project webhook create --name <name> --url https://... --api-version 2026-07-01 \
   --event message.received [--status disabled] [--idempotency-key <key>] --project <pho_prj_...> --yes --json   # secret once

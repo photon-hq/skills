@@ -37,6 +37,7 @@ Each API version has its own event types. The public catalog needs no credential
 needs the API version: there is no default.
 
 ```sh
+# event-type commands are beta in CLI 3.7.0
 photon event-type list --api-version 2026-07-01 --json
 photon event-type schema --event-type message.received --api-version 2026-07-01 --json
 # API: GET /v1/event-types?apiVersion=2026-07-01
@@ -197,10 +198,13 @@ Then, after the user says yes:
 
 When an API version is retired, Photon disables every destination still on it, and never moves one to
 another version for you. The destination shows `disabledReason.code: "api_version_retired"` with
-`supportedVersions` and, when published, a `migrationGuide` link. Enabling it or changing its events
-returns `409 WEBHOOK_API_VERSION_RETIRED` unless the same request moves it to a supported version.
-`photon project webhook api-version list --json` shows each version's `status` (`preview`, `latest`,
-`maintain`, `retired`), `selectable`, `successor` and `retirement`.
+`supportedVersions` and, when published, a `migrationGuide` link. A destination that was already
+disabled stays as it was and keeps its `disabledReason`. Enabling a destination on a retired version or
+changing its events returns `409 WEBHOOK_API_VERSION_RETIRED` unless the same request moves it to a
+supported version. `photon project webhook api-version list --json` shows each version's `status`,
+`selectable`, `successor` and `retirement`. Decide by `selectable`, not by `status`: CLI 3.7.0 shows
+`preview`, `latest`, `maintain`, or `deprecated` for a date you can no longer choose. Once Photon marks
+a date `retired`, 3.7.0 fails this command with `API_PROTOCOL_ERROR`; update the CLI.
 
 ## WebSocket stream (Socket.IO)
 
