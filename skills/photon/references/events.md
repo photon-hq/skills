@@ -287,11 +287,11 @@ from the last saved cursor.
 Rules:
 
 - Register listeners before `connect()`. On **every** `connect`, emit `subscribe` once with the last
-  successfully processed cursor and an explicit `apiVersion`, and nothing else first: the server closes a
-  connection that hasn't subscribed within a few seconds (`subscribe_timeout`). A `subscribe` without
-  `apiVersion` is rejected; nothing picks one for you. Check that the acknowledgement's `apiVersion` is the
-  one you asked for. Use the default namespace; the project goes in `path`. The `/v1` in the path stays
-  the same for every API version; `apiVersion` picks the event format.
+  successfully processed cursor and an explicit `apiVersion`, and nothing else first: the server closes
+  a connection that hasn't subscribed within a few seconds (`subscribe_timeout`). Always send
+  `apiVersion`; don't rely on a default. Check that the acknowledgement's `apiVersion` is the one you
+  asked for. Use the default namespace; the project goes in `path`. The `/v1` in the path stays the same
+  for every API version; `apiVersion` picks the event format.
 - Cursors are opaque and can have gaps. If the last processed cursor is `42`, subscribe with `42`, not
   `43`. Never reset to `0` on reconnect. Store one cursor per project and per consumer, outside Git.
 - Process deliveries one at a time and save the cursor only after the handler succeeds. On a failure, stop
@@ -317,7 +317,7 @@ Fatal errors close the connection: `protocol_violation` and `frame_too_large` ne
 `subscribe_timeout`, `slow_consumer`, `capacity`, `server_draining`, `upstream_unavailable` and `internal`
 are retryable through Socket.IO's reconnect. Branch on `reason` for API version errors:
 
-- `protocol_violation` + `api_version_invalid` (missing, malformed or unknown) or `api_version_retired`:
-  don't retry; pick a date from the error's `supportedVersions` and change the code.
+- `protocol_violation` + `api_version_invalid` (malformed or unknown) or `api_version_retired`: don't
+  retry; pick a date from the error's `supportedVersions` and change the code.
 - `upstream_unavailable` + `api_version_unsupported`: this server can't render that version yet (during a
   deploy). It is retryable (`retryAfterMs` gives the wait); keep the same cursor and version.
