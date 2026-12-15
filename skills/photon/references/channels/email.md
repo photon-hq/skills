@@ -5,10 +5,11 @@ Part of the Photon 2.0 skill. The overview of every channel, with costs, is in [
 [Build an email agent](https://photon.codes/docs/beta/get-started/email.md),
 [Email content and sending limits](https://photon.codes/docs/beta/messaging/email.md)
 
-- Connect a domain (ask first): dashboard **Email** page,
-  `photon project platform email connect <domain> --no-wait --no-browser --project <id> --json`, MCP
-  `connectEmailDomain`, or the API. Without `--no-wait` the command waits for DNS verification, which can't happen until the
-  records are published: read them from `operation.detail.dnsRecords`, publish them, then check the status.
+- Connect a domain: the person uses the dashboard **Email** page or runs
+  `photon project platform email connect <domain> --no-wait --no-browser --project <id> --json`. The
+  agent must not invoke the connection or MCP/API write. Without `--no-wait` the command waits for DNS
+  verification, which can't happen until the records are published: read them from
+  `operation.detail.dnsRecords`, publish them, then check the status.
   Use an unused subdomain such as `mail.example.com`: changing the receiving MX of a working domain moves
   its mail. Free allows one domain per project, Pro five.
 - Publish every record Photon shows: DKIM CNAMEs, bounce MX and SPF TXT (sending), and the receiving MX

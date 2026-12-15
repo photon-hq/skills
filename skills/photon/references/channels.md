@@ -1,8 +1,8 @@
 # Channels
 
 What each channel on Photon 2.0 needs and what it refuses. Check the user's plan, the channel's
-compliance rules and the cost before connecting anything, and ask before any purchase, assignment or
-send. Docs: [Get started](https://photon.codes/docs/beta/get-started/introduction.md),
+compliance rules and the cost before connecting anything. Purchases and assignments stay with the person in
+the dashboard; ask before any send. Docs: [Get started](https://photon.codes/docs/beta/get-started/introduction.md),
 [Messaging](https://photon.codes/docs/beta/messaging/index.md),
 [Plans](https://photon.codes/docs/beta/plans-and-billing/plans.md).
 
@@ -24,7 +24,7 @@ working on.
 
 ## Costs
 
-Look the price up and say it before asking for a yes. Sources, all read-only:
+Look the price up and share it before the person makes a purchase or plan change. Sources, all read-only:
 
 - Plans and included usage: [Plans](https://photon.codes/docs/beta/plans-and-billing/plans.md). Free has no base
   fee and 25 shared iMessage assignments per project; Pro is $25 a month with 100; Business has a $250
