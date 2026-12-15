@@ -1,7 +1,6 @@
-# Photon CLI 3.x
+# Photon CLI 3.7.0 or later
 
-Every command and flag on this page was checked against `photon <command> --help` of `@photon-ai/cli`
-3.3.0. For anything not listed, run `photon <command> --help` before you use it. Docs:
+Use `@photon-ai/cli` 3.7.0 or later for the API version options shown here. For anything not listed, run `photon <command> --help` before you use it. Docs:
 [Photon CLI](https://photon.codes/docs/beta/cli/index.md),
 [command reference](https://photon.codes/docs/beta/cli/reference/index.md) (generated, can lag the CLI).
 
@@ -9,6 +8,7 @@ Every command and flag on this page was checked against `photon <command> --help
 
 - Install and update
 - Global options
+- API versions
 - Sign in
 - Select the organization and project
 - Commands: projects, platform resources, API keys, webhooks, other groups
@@ -25,7 +25,7 @@ attachments, retry webhook deliveries, or read developer logs. Use MCP or the AP
 
 ```sh
 npm install --global @photon-ai/cli   # Node.js 22 or newer; pnpm and Bun work too
-photon --version                      # expect 3.x
+photon --version                      # expect 3.7.0 or later
 photon update --check --json          # is a newer version out?
 photon update --json                  # update a global npm, pnpm, Yarn or Bun install, or the binary
 ```
@@ -48,17 +48,16 @@ photon update --json                  # update a global npm, pnpm, Yarn or Bun i
 | `--no-input` | Never ask a question; fail and name the flag that supplies the answer |
 | `--project <project>` | Project for this command (or `PHOTON_PROJECT_ID`) |
 | `--org <org>` | Organization for this command (or `PHOTON_ORGANIZATION_ID`) |
-| `--photon-version <date>` | API version (`Photon-Version`) for this command's requests (or `PHOTON_API_VERSION`) |
 | `--debug` | Sanitized HTTP and error diagnostics |
 | `--no-color` | Plain output |
 
-Each CLI release sends the newest API version in Photon's catalog (`latest`, or the newest `preview` while
-there is no `latest`); an API version is a date such as `2026-07-01`. Upgrade the CLI to move to a newer
-one. `--photon-version` overrides it, then `PHOTON_API_VERSION`; `photon auth status` (without `--json`)
-prints the date and its source (`default`, `flag` or `env`). A `400 INVALID_API_VERSION` or
-`410 RETIRED_API_VERSION` names the date sent and the supported ones: without an override, upgrade the
-CLI; with one, pick a supported date.
-This only sets the request format: a webhook destination's `--api-version` is its event API version.
+## API versions
+
+Typed commands send the bundled SDK's API date. The build uses `latest`, or the newest `preview` if there is no `latest`. Run `photon auth status --json` to see the build date in `apiVersion`.
+
+Only `photon api` accepts a different request date. An explicit `Photon-Version` header takes precedence over `--photon-version <date>`, then `PHOTON_API_VERSION`, then the build date. Plain `photon auth status` also shows the environment override when set.
+
+For `400 INVALID_API_VERSION` or `410 RETIRED_API_VERSION`, choose a supported date if you supplied an override. Otherwise, upgrade the CLI. A webhook destination's `--api-version` selects its event payload date separately.
 
 ## Sign in
 
@@ -273,7 +272,7 @@ perform. Never retry a person-only purchase, assignment or resource change; the 
 | `PHOTON_API_TOKEN` | A key every command uses instead of the stored sign-in |
 | `PHOTON_PROJECT_ID` | Project, below `--project` |
 | `PHOTON_ORGANIZATION_ID` | Organization, below `--org` |
-| `PHOTON_API_VERSION` | API version for requests, below `--photon-version` (default: the release's newest) |
+| `PHOTON_API_VERSION` | Request date for `photon api` only, overridden by an explicit `Photon-Version` header or `--photon-version` |
 | `PHOTON_NO_INPUT` | Same as `--no-input` |
 | `PHOTON_NO_UPDATE_NOTIFIER` | Turns off the daily update check |
 | `CI` | No questions, no spinner, no update check |
