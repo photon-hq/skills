@@ -199,8 +199,8 @@ When an API version is retired, Photon disables every destination still on it, a
 another version for you. The destination shows `disabledReason.code: "api_version_retired"` with
 `supportedVersions` and, when published, a `migrationGuide` link. Enabling it or changing its events
 returns `409 WEBHOOK_API_VERSION_RETIRED` unless the same request moves it to a supported version.
-`photon project webhook api-version list` shows each version's `status` (`preview`, `latest`, `maintain`,
-`retired`), `successor` and `retirement`.
+`photon project webhook api-version list --json` shows each version's `status` (`preview`, `latest`,
+`maintain`, `retired`), `selectable`, `successor` and `retirement`.
 
 ## WebSocket stream (Socket.IO)
 

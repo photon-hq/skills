@@ -17,8 +17,8 @@ Use `@photon-ai/cli` 3.7.0 or later for the API version options shown here. For 
 - JSON output, errors and exit codes
 - Environment variables
 
-What the CLI can't do: send, list or read messages (there is no `photon message` command), upload
-attachments, retry webhook deliveries, or read developer logs. Use MCP or the API for those
+This skill doesn't use the CLI to send, list or read messages, upload attachments, retry webhook
+deliveries or read developer logs (3.7.0 has beta commands for some of these). Use MCP or the API for those
 ([SKILL.md](../SKILL.md#what-each-surface-can-do)).
 
 ## Install and update
