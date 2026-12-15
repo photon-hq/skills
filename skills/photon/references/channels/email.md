@@ -9,7 +9,7 @@ Part of the Photon 2.0 skill. The overview of every channel, with costs, is in [
   `photon project platform email connect <domain> --no-wait --no-browser --project <id> --json`. The
   agent must not invoke the connection or MCP/API write. Without `--no-wait` the command waits for DNS
   verification, which can't happen until the records are published: read them from
-  `operation.detail.dnsRecords`, publish them, then check the status.
+  `metadata.dnsRecords`, publish them, then check the status.
   Use an unused subdomain such as `mail.example.com`: changing the receiving MX of a working domain moves
   its mail. Free allows one domain per project, Pro five.
 - Publish every record Photon shows: DKIM CNAMEs, bounce MX and SPF TXT (sending), and the receiving MX
