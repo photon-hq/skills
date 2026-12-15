@@ -313,12 +313,13 @@ Real examples in `photon-comm`: [`eve-agent`](https://github.com/photon-comm/eve
 - `starterMessage`: 1–160 chars, not only whitespace, one message for every channel. During setup on
   `imessage`, `whatsapp_personal`, and `sms`, the code to scan and the **Send message** button open
   the person's messaging app with it typed in, ready to edit and send as their first text to the
-  agent; without it, the dashboard types in `Hi`. Other channels type nothing in. Setup waits for
-  the agent's reply, so pick a message it answers well, and keep it short, since a longer message
-  makes a denser code to scan.
+  agent; without it, the dashboard types in `Hi, please introduce yourself`. Other channels type
+  nothing in. Setup waits for the agent's reply, so pick a message it answers well, and keep it
+  short, since a longer message makes a denser code to scan.
   - Supported in `@photon-ai/template` `0.6.0+`; older checkers, including the one the registry
     pins today, fail it with `E_SCHEMA`. Don't set `starterMessage` until the registry's pinned
-    checker is `0.6.0` or later (the dashboard also still types in `Hi` until it reads this field).
+    checker is `0.6.0` or later (the dashboard also still types in its own message until it reads
+    this field).
 
 ## Delivery
 
