@@ -26,15 +26,16 @@ https://github.com/photon-hq/api. Docs: [API reference](https://photon.codes/doc
 
 Choose a [supported API version](https://photon.codes/docs/beta/api-reference/versioning.md#supported-versions)
 that matches your app's request and response types. Each SDK package has a separate entry point per
-date. The examples use `2026-07-01`. Import the client and its types from the same dated entry point;
-the package root provides shared tools such as errors and webhook verification, not a default client.
+date. The examples use SDK 0.14.0 and API version `2026-07-01`. Import the client and its types from
+the same dated entry point; the package root provides shared tools such as errors and webhook
+verification, not a default client.
 
 | Language | Install | Import | Needs |
 | --- | --- | --- | --- |
-| TypeScript | `npm install @photon-ai/api` | `import { Photon } from "@photon-ai/api/2026-07-01"` (ES module) | Node.js 22+ |
-| Python | `pip install photonhq-api` | `from photon_api.v2026_07_01 import Photon` (also `AsyncPhoton`) | Python 3.11+ |
-| Rust | `cargo add photonhq-api --features v2026_07_01` and `cargo add tokio --features macros,rt-multi-thread` | `use photon_ai_api::v2026_07_01::PhotonClientBuilder;` | Rust 1.88+, Tokio |
-| Go | `go get github.com/photon-hq/api/packages/go` | `import sdk "github.com/photon-hq/api/packages/go/v20260701"`; errors from `photonapi` (`github.com/photon-hq/api/packages/go`) | Go 1.25+ |
+| TypeScript | `npm install @photon-ai/api@0.14.0` | `import { Photon } from "@photon-ai/api/2026-07-01"` (ES module) | Node.js 22+ |
+| Python | `pip install 'photonhq-api~=0.14.0'` | `from photon_api.v2026_07_01 import Photon` (also `AsyncPhoton`) | Python 3.11+ |
+| Rust | `cargo add photonhq-api@0.14.0 --features v2026_07_01` and `cargo add tokio --features macros,rt-multi-thread` | `use photon_ai_api::v2026_07_01::PhotonClientBuilder;` | Rust 1.88+, Tokio |
+| Go | `go get github.com/photon-hq/api/packages/go@v0.14.0` | `import sdk "github.com/photon-hq/api/packages/go/v20260701"`; errors from `photonapi` (`github.com/photon-hq/api/packages/go`) | Go 1.25+ |
 
 The client sends its date as `Photon-Version` on every request, replacing any value you supply.
 To change dates, switch imports (and the Rust feature) and check your calls against the new types.
@@ -92,16 +93,13 @@ for (const project of page.projects) {
 import os
 
 from photon_api.v2026_07_01 import Photon
-from photon_api.v2026_07_01.rpc_generated import ListProjectsInput
 
 with Photon(headers={"Authorization": f"Bearer {os.environ['PHOTON_API_KEY']}"}) as photon:
     page = photon.organizations.projects.list(
-        ListProjectsInput.model_validate(
-            {
-                "path": {"organizationId": os.environ["PHOTON_ORGANIZATION_ID"]},
-                "query": {"pageSize": 10},
-            }
-        )
+        {
+            "path": {"organizationId": os.environ["PHOTON_ORGANIZATION_ID"]},
+            "query": {"pageSize": 10},
+        }
     )
     for project in page.projects:
         print(project.projectId, project.name)
@@ -142,13 +140,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   `photon.projects.get`, `photon.projects.sendMessage`). One argument with `path`, `query`, `headers` and
   `body`; names are the contract's camelCase. For `Idempotency-Key`, write `headers: { idempotencyKey }`.
   A second argument takes `{ signal, headers }` for one call.
-- **Python**: snake_case methods (`photon.projects.send_message`) taking one input model from
-  `photon_api.v2026_07_01.rpc_generated`, named after the operation (`ListProjectsInput`, `SendMessageInput`), built
-  with `model_validate` from a dict using the contract's names. A missing optional field is `MISSING`,
-  which is truthy: test `isinstance(page.nextPageToken, str)`.
-- **Rust**: `client.<operation_in_snake_case>`; path parameters, required headers and the body are
-  positional (order on https://docs.rs/photonhq-api/latest/photon_ai_api/); optional parameters go in
-  `<Operation>Params`. Results are `Result<ResponseValue<T>, Error<E>>`; `into_inner()` gives the body.
+- **Python**: snake_case methods (`photon.projects.send_message`) accept a dict with the contract's
+  names (`projectId`, not `id`) or an input model such as `SendMessageInput` from
+  `photon_api.v2026_07_01.rpc_generated`. A missing optional field is `MISSING`, which is truthy:
+  test `isinstance(page.nextPageToken, str)`.
+- **Rust**: pass a single path ID directly, as in `list_projects` above. For two or more IDs, pass
+  one `<Method>Path` struct from the dated module, for example
+  `client.get_message(GetMessagePath { project_id, message_id }, None).await`.
+  Required headers and the body are positional (see [method signatures](https://docs.rs/photonhq-api/latest/photon_ai_api/));
+  optional parameters go in `<Method>Params`. Results are `Result<ResponseValue<T>, Error<E>>`;
+  `into_inner()` gives the body.
+- **Go**: pass a context and a pointer to the method's parameters. The project field is `ProjectID`:
+  `client.Projects.GetMessage(ctx, &sdk.GetMessageParams{ProjectID: projectID, MessageID: messageID})`.
 - Results are unions by `platform` (and messages also by `status`): check `platform` before reading
   platform-specific fields, as the samples below do.
 
@@ -159,7 +162,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - An **Agent User** (`pho_usr_...`) is the number, address or bot the project sends from; a **Space**
   (`pho_spc_...`) is a conversation. A received message names the agent in `receivedBy`.
-- `sendMessage` (`POST /v1/projects/{id}/messages`) needs `project:write`. A `202` means accepted for
+- `sendMessage` (`POST /v1/projects/{projectId}/messages`) needs `project:write`. A `202` means accepted for
   asynchronous delivery, not arrived ([Message status](#message-status)).
 - To reply, reuse the incoming message: `space.id` as `spaceId`, `receivedBy.id` as `senderId`, its `id`
   as `parentMessageId`, and a stable key such as `reply:<incoming message id>`, kept across retries.
@@ -174,7 +177,7 @@ import { ApiError, ApiVersionError } from "@photon-ai/api";
 import { Photon } from "@photon-ai/api/2026-07-01";
 
 const apiKey = process.env.PHOTON_API_KEY; // project API key, pho_sk_...
-const projectId = process.env.PHOTON_PROJECT_ID; // pho_prj_...
+const projectId = process.env.PHOTON_PROJECT_ID ?? ""; // pho_prj_...
 if (!apiKey || !projectId) throw new Error("Set PHOTON_API_KEY and PHOTON_PROJECT_ID");
 
 const photon = new Photon({
@@ -191,7 +194,7 @@ export async function reply(m: Message, platform: "imessage" | "email", text: st
   if (m.sentBy.kind !== "human" || m.receivedBy.kind !== "agent" || m.sentBy.id === m.receivedBy.id) return;
   try {
     await photon.projects.sendMessage({
-      path: { id: projectId! },
+      path: { projectId },
       headers: { idempotencyKey: `reply:${m.id}` }, // stable per inbound message
       body: {
         spaceId: m.space.id,
@@ -219,21 +222,17 @@ receive events instead of polling ([events.md](events.md)).
 Python:
 
 ```python
-from photon_api.v2026_07_01.rpc_generated import SendMessageInput
-
 photon.projects.send_message(
-    SendMessageInput.model_validate(
-        {
-            "path": {"id": project_id},
-            "headers": {"Idempotency-Key": f"reply:{incoming_id}"},
-            "body": {
-                "spaceId": space_id,
-                "senderId": agent_user_id,
-                "parentMessageId": incoming_id,
-                "content": {"type": "text", "format": "plain", "text": "Thanks, got it."},
-            },
-        }
-    )
+    {
+        "path": {"projectId": project_id},
+        "headers": {"Idempotency-Key": f"reply:{incoming_id}"},
+        "body": {
+            "spaceId": space_id,
+            "senderId": agent_user_id,
+            "parentMessageId": incoming_id,
+            "content": {"type": "text", "format": "plain", "text": "Thanks, got it."},
+        },
+    }
 )
 ```
 
@@ -262,18 +261,18 @@ before every send.
 export async function startConversation(agentHandle: string, recipientHandle: string, text: string, key: string) {
   const platform = "imessage";
   const agent = await photon.projects.createOrGetUser({
-    path: { id: projectId! },
+    path: { projectId },
     body: { handle: agentHandle, platform },
   });
   // The platform check narrows the User union so its fields are typed.
   if (agent.platform !== platform || agent.kind !== "agent") throw new Error("agentHandle is not this project's line");
   const recipient = await photon.projects.createOrGetUser({
-    path: { id: projectId! },
+    path: { projectId },
     body: { handle: recipientHandle, platform },
   });
   if (recipient.platform !== platform) throw new Error("Unexpected user platform");
   const space = await photon.projects.createOrGetSpace({
-    path: { id: projectId! },
+    path: { projectId },
     headers: { idempotencyKey: `space:${key}` },
     body: { platform, participantIds: [agent.id, recipient.id] }, // iMessage: the agent first
   });
@@ -282,7 +281,7 @@ export async function startConversation(agentHandle: string, recipientHandle: st
   if (!space) return { status: "pending" } as const;
   if (space.platform !== platform) throw new Error("Unexpected space platform");
   const message = await photon.projects.sendMessage({
-    path: { id: projectId! },
+    path: { projectId },
     headers: { idempotencyKey: `send:${key}` },
     body: { spaceId: space.id, senderId: agent.id, content: { type: "text", format: "plain", text } },
   });
