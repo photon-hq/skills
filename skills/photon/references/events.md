@@ -65,7 +65,9 @@ Ask the user first: a destination is a change, and its `whsec_...` signing secre
    `photon project webhook api-version list --project <pho_prj_...> --json` (`2026-07-01` with
    `"selectable": true`), then the [event catalog](#event-catalog) for that version.
    If the list fails with `API_PROTOCOL_ERROR` on an older CLI, run `photon update` and check
-   `photon --version` for 3.8.0 or later.
+   `photon --version` for 3.8.0 or later. Every `photon project webhook` command needs 3.8.0: on 3.7.x,
+   `create` makes the destination and then fails with `API_PROTOCOL_ERROR`, so its secret is lost. If
+   the CLI is still older after the update, stop and tell the user; the person can use the dashboard.
 2. Get the public HTTPS URL of the route from the user or the repository, and check the env file can
    hold the secret: `node <this skill>/scripts/store-secret.mjs --check --file .env.local`.
 3. After the yes, create it and pipe the secret straight into the env file
@@ -209,8 +211,9 @@ supported version.
 `photon project webhook api-version list --project <pho_prj_...> --json` shows each version's
 `status`, `selectable`, `successor` and `retirement`. Decide by `selectable`, not by `status`: a date
 you can choose is `preview`, `latest` or `maintain`, and one you can't is `retired`. On CLI 3.7.x and
-earlier, the command fails with `API_PROTOCOL_ERROR` on this list. Update to CLI 3.8.0 or later,
-or read the raw list with `photon api /v1/projects/<pho_prj_...>/webhooks/api-versions`.
+earlier, the command fails with `API_PROTOCOL_ERROR` on this list. Update to CLI 3.8.0 or later.
+`photon api /v1/projects/<pho_prj_...>/webhooks/api-versions` reads the raw list on any version, but
+it is only for reading: don't create or edit a destination on 3.7.x.
 
 ## WebSocket stream (Socket.IO)
 
