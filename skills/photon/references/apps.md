@@ -84,7 +84,10 @@ An App can also be described by a manifest on its own domain instead of being re
 - Events use the App's API version (a date such as `2026-07-01`), set in `eventSubscription.apiVersion`
   when you register the App or replace its configuration. It belongs to the App, not to each installation.
   The App's own HTTP calls still send `Photon-Version` separately.
-- Changing it applies to every installation without customer re-approval. Deploy a receiver that parses the
+- A version change applies to every installation without customer re-approval.
+  [Check each installation before switching](https://photon.codes/docs/beta/apps/webhooks.md#check-installations-before-you-change-the-api-version):
+  at least one type in `approvedEventSubscription.events` must exist in the new version and have its
+  permission in `effectivePermissions` for delivery to continue. Deploy a receiver that parses the
   new version first: delivery switches within about a minute, and events queued before the switch (and
   their retries) still arrive on the earlier version. Every type in `eventSubscription.events` must exist
   in the new version; changes to event types, the event URL or permissions still wait for admin approval.

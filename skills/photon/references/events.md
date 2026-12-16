@@ -37,7 +37,7 @@ Each API version has its own event types. The public catalog needs no credential
 needs the API version: there is no default.
 
 ```sh
-# event-type commands are beta in CLI 3.7.0
+# event-type commands are beta in CLI 3.8.0
 photon event-type list --api-version 2026-07-01 --json
 photon event-type schema --event-type message.received --api-version 2026-07-01 --json
 # API: GET /v1/event-types?apiVersion=2026-07-01
@@ -62,8 +62,10 @@ from that store. The sample below follows this shape; keep it even for a small b
 Ask the user first: a destination is a change, and its `whsec_...` signing secret is returned once.
 
 1. Check the API version is offered and has the event:
-   `photon project webhook api-version list --project <id> --json` (`2026-07-01` with
+   `photon project webhook api-version list --project <pho_prj_...> --json` (`2026-07-01` with
    `"selectable": true`), then the [event catalog](#event-catalog) for that version.
+   If the list fails with `API_PROTOCOL_ERROR` on an older CLI, run `photon update` and check
+   `photon --version` for 3.8.0 or later.
 2. Get the public HTTPS URL of the route from the user or the repository, and check the env file can
    hold the secret: `node <this skill>/scripts/store-secret.mjs --check --file .env.local`.
 3. After the yes, create it and pipe the secret straight into the env file
@@ -186,9 +188,9 @@ Then, after the user says yes:
   secret: pipe `signingSecret` into a second key such as `PHOTON_WEBHOOK_SECRET_NEXT`, never over
   `PHOTON_WEBHOOK_SECRET`, and verify each route with its own secret. Verify it receives, then the
   person deletes the old one. Deduplicate on `webhook-id`, which is the same on both.
-- **In place** (same ID, URL and secret), in the dashboard or with `updateWebhookDestination`
-  (`apiVersion` on that request needs an `@photon-ai/api` release that has it; 0.13.0 doesn't): the API
-  version changes only while the destination is disabled. Send
+- **In place** (same ID, URL and secret): use the dashboard or `photon.projects.updateWebhookDestination`
+  with `path: { projectId, destinationId }`. Setting `apiVersion` in the request body requires
+  `@photon-ai/api` 0.14.0 or later. The destination must be disabled before or after the change. Send
   `{"apiVersion": "<new>", "status": "disabled"}`, then `{"status": "enabled"}` once the receiver is
   ready; on a destination that is already disabled, `{"apiVersion": "<new>", "status": "enabled"}` does
   both. Events produced while it is disabled, and queued events that come due then, are dropped. The
@@ -202,11 +204,13 @@ another version for you. The destination shows `disabledReason.code: "api_versio
 `supportedVersions` and, when published, a `migrationGuide` link. A destination that was already
 disabled stays as it was and keeps its `disabledReason`. Enabling a destination on a retired version or
 changing its events returns `409 WEBHOOK_API_VERSION_RETIRED` unless the same request moves it to a
-supported version. `photon project webhook api-version list --json` shows each version's `status`,
-`selectable`, `successor` and `retirement`. Decide by `selectable`, not by `status`: a date you can
-choose is `preview`, `latest` or `maintain`, and one you can't is `retired`. CLI 3.7.0 can't read this
-list and fails the command with `API_PROTOCOL_ERROR`; update the CLI, or read the raw list with
-`photon api /v1/projects/<pho_prj_...>/webhooks/api-versions`.
+supported version.
+
+`photon project webhook api-version list --project <pho_prj_...> --json` shows each version's
+`status`, `selectable`, `successor` and `retirement`. Decide by `selectable`, not by `status`: a date
+you can choose is `preview`, `latest` or `maintain`, and one you can't is `retired`. On CLI 3.7.x and
+earlier, the command fails with `API_PROTOCOL_ERROR` on this list. Update to CLI 3.8.0 or later,
+or read the raw list with `photon api /v1/projects/<pho_prj_...>/webhooks/api-versions`.
 
 ## WebSocket stream (Socket.IO)
 
@@ -317,7 +321,7 @@ Fatal errors close the connection: `protocol_violation` and `frame_too_large` ne
 `subscribe_timeout`, `slow_consumer`, `capacity`, `server_draining`, `upstream_unavailable` and `internal`
 are retryable through Socket.IO's reconnect. Branch on `reason` for API version errors:
 
-- `protocol_violation` + `api_version_invalid` (malformed or unknown) or `api_version_retired`: don't
+- `protocol_violation` + `api_version_invalid` (missing, malformed or unknown) or `api_version_retired`: don't
   retry; pick a date from the error's `supportedVersions` and change the code.
 - `upstream_unavailable` + `api_version_unsupported`: this server can't render that version yet (during a
   deploy). It is retryable (`retryAfterMs` gives the wait); keep the same cursor and version.

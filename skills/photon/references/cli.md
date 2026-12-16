@@ -1,6 +1,7 @@
-# Photon CLI 3.7.0 or later
+# Photon CLI 3.8.0 or later
 
-Use `@photon-ai/cli` 3.7.0 or later for the API version options shown here. For anything not listed, run `photon <command> --help` before you use it. Docs:
+Use `@photon-ai/cli` 3.8.0 or later to read the webhook API version list. For anything not listed,
+run `photon <command> --help` before you use it. Docs:
 [Photon CLI](https://photon.codes/docs/beta/cli/index.md),
 [command reference](https://photon.codes/docs/beta/cli/reference/index.md) (generated, can lag the CLI).
 
@@ -18,14 +19,14 @@ Use `@photon-ai/cli` 3.7.0 or later for the API version options shown here. For 
 - Environment variables
 
 This skill doesn't use the CLI to send, list or read messages, upload attachments, retry webhook
-deliveries or read developer logs (3.7.0 has beta commands for each of these). Use MCP or the API for those
+deliveries or read developer logs (3.8.0 has beta commands for each of these). Use MCP or the API for those
 ([SKILL.md](../SKILL.md#what-each-surface-can-do)).
 
 ## Install and update
 
 ```sh
 npm install --global @photon-ai/cli   # Node.js 22 or newer; pnpm and Bun work too
-photon --version                      # expect 3.7.0 or later
+photon --version                      # expect 3.8.0 or later
 photon update --check --json          # is a newer version out?
 photon update --json                  # update a global npm, pnpm, Yarn or Bun install, or the binary
 ```
