@@ -1,7 +1,7 @@
 # Photon CLI 3.8.0 or later
 
-Use `@photon-ai/cli` 3.8.0 or later to read the webhook API version list. For anything not listed,
-run `photon <command> --help` before you use it. Docs:
+Use `@photon-ai/cli` 3.8.0 or later for the webhook and API version commands shown here. For anything
+not listed, run `photon <command> --help` before you use it. Docs:
 [Photon CLI](https://photon.codes/docs/beta/cli/index.md),
 [command reference](https://photon.codes/docs/beta/cli/reference/index.md) (generated, can lag the CLI).
 

@@ -190,7 +190,7 @@ Then, after the user says yes:
   person deletes the old one. Deduplicate on `webhook-id`, which is the same on both.
 - **In place** (same ID, URL and secret): use the dashboard or `photon.projects.updateWebhookDestination`
   with `path: { projectId, destinationId }`. Setting `apiVersion` in the request body requires
-  `@photon-ai/api` 0.14.0 or later. The destination must be disabled before or after the change. Send
+  `@photon-ai/api` 0.14.0 or later. The API version changes only while the destination is disabled. Send
   `{"apiVersion": "<new>", "status": "disabled"}`, then `{"status": "enabled"}` once the receiver is
   ready; on a destination that is already disabled, `{"apiVersion": "<new>", "status": "enabled"}` does
   both. Events produced while it is disabled, and queued events that come due then, are dropped. The
