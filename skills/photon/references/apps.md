@@ -77,6 +77,27 @@ An App can also be described by a manifest on its own domain instead of being re
   installation's access token and an `Idempotency-Key`, only after an explicit action in your product, and
   only to a sender and Space taken from a validated incoming message.
 
+## API version
+
+[API version](https://photon.codes/docs/beta/apps/webhooks.md#api-version)
+
+- Events use the App's API version (a date such as `2026-07-01`), set in `eventSubscription.apiVersion`
+  when you register the App or replace its configuration. It belongs to the App, not to each installation.
+  The App's own HTTP calls still send `Photon-Version` separately.
+- A version change applies to every installation without customer re-approval.
+  [Check each installation before switching](https://photon.codes/docs/beta/apps/webhooks.md#check-installations-before-you-change-the-api-version):
+  at least one type in `approvedEventSubscription.events` must exist in the new version and have its
+  permission in `effectivePermissions` for delivery to continue. Deploy a receiver that parses the
+  new version first: delivery switches within about a minute, and events queued before the switch (and
+  their retries) still arrive on the earlier version. Every type in `eventSubscription.events` must exist
+  in the new version; changes to event types, the event URL or permissions still wait for admin approval.
+- `eventDelivery` on an installation read is `"deliverable"` when at least one approved event type exists
+  in the App's API version and has its permission, `"undeliverable"` when none does (until an admin approves
+  an update or restores a permission, or the App moves to a version that has one), and `null` without an
+  approved event subscription.
+- When the App's API version is retired, Photon stops delivering to its installations; moving the App to a
+  supported version resumes them.
+
 ## Permissions and lifecycle
 
 [Permissions and lifecycle](https://photon.codes/docs/beta/apps/permissions.md)

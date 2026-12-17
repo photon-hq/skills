@@ -17,19 +17,36 @@ inside them.
 
 ## Contents
 
-- Event shape
-- Webhooks: create a destination, verify, acknowledge and retries
+- Event shape and event catalog
+- Webhooks: create a destination, verify, acknowledge and retries, change the API version
 - WebSocket stream: client, rules, errors
 
 ## Event shape
 
-A `message.received` event has an `id`, a `type`, and the message under `data.object` (a Photon
-`Message`, with `space`, `sentBy`, `receivedBy` and `content`). Reactions, edits and deletions arrive as
-content inside `message.received`. Each API version has its own event catalog with a schema URL per type:
-`photon project webhook event-type list --api-version 2026-07-01 --project <pho_prj_...> --json`.
-Sources: [Convex](https://photon.codes/docs/beta/integrations/convex.md#turns),
-[App events](https://photon.codes/docs/beta/apps/webhooks.md#route-by-installation),
-[List webhook event types](https://photon.codes/docs/beta/api-client/sdk/projects/list-webhook-event-types.md).
+A `message.received` event has an `id`, a `type`, an `apiVersion`, and the message under `data.object` (a
+Photon `Message`, with `space`, `sentBy`, `receivedBy` and `content`). Reactions, edits and deletions arrive
+as content inside `message.received`. An API version is a date such as `2026-07-01`; the event's
+`apiVersion` decides which event types exist and which fields they have. The event `id` doesn't depend on
+the API version. Sources: [Event types](https://photon.codes/docs/beta/message-delivery/event-types.md),
+[Convex](https://photon.codes/docs/beta/integrations/convex.md#turns),
+[App events](https://photon.codes/docs/beta/apps/webhooks.md#route-by-installation).
+
+### Event catalog
+
+Each API version has its own event types. The public catalog needs no credentials or project, and always
+needs the API version: there is no default.
+
+```sh
+# event-type commands are beta in CLI 3.8.0
+photon event-type list --api-version 2026-07-01 --json
+photon event-type schema --event-type message.received --api-version 2026-07-01 --json
+# API: GET /v1/event-types?apiVersion=2026-07-01
+#      GET /v1/event-types/message.received/schema?apiVersion=2026-07-01
+```
+
+A missing or unsupported `apiVersion` returns `400 WEBHOOK_API_VERSION_UNSUPPORTED` with
+`supportedVersions`; pick one of those. `Photon-Version` picks the HTTP response format, not the event
+types. Use the list's `apiVersion` for the schema read.
 
 ## Webhooks
 
@@ -44,9 +61,13 @@ from that store. The sample below follows this shape; keep it even for a small b
 
 Ask the user first: a destination is a change, and its `whsec_...` signing secret is returned once.
 
-1. Check the payload version is offered and has the event:
-   `photon project webhook api-version list --project <id> --json` (`2026-07-01` with
-   `"selectable": true`), then `photon project webhook event-type list --api-version 2026-07-01 ...`.
+1. Check the API version is offered and has the event:
+   `photon project webhook api-version list --project <pho_prj_...> --json` (`2026-07-01` with
+   `"selectable": true`), then the [event catalog](#event-catalog) for that version.
+   If the list fails with `API_PROTOCOL_ERROR` on an older CLI, run `photon update` and check
+   `photon --version` for 3.8.0 or later. Every `photon project webhook` command needs 3.8.0: on 3.7.x,
+   `create` makes the destination and then fails with `API_PROTOCOL_ERROR`, so its secret is lost. If
+   the CLI is still older after the update, stop and tell the user; the person can use the dashboard.
 2. Get the public HTTPS URL of the route from the user or the repository, and check the env file can
    hold the secret: `node <this skill>/scripts/store-secret.mjs --check --file .env.local`.
 3. After the yes, create it and pipe the secret straight into the env file
@@ -55,7 +76,7 @@ Ask the user first: a destination is a change, and its `whsec_...` signing secre
    ```sh
    set -o pipefail
    photon project webhook create --project <pho_prj_...> --name my-agent --url https://example.com/photon \
-     --api-version 2026-07-01 --event message.received --json \
+     --api-version 2026-07-01 --event message.received --yes --json \
      | node <this skill>/scripts/store-secret.mjs --field signingSecret --key PHOTON_WEBHOOK_SECRET --file .env.local
    ```
 
@@ -122,7 +143,8 @@ export async function POST(request: Request): Promise<Response> {
   server clock in sync.
 - Headers: `webhook-id` (the event's `id`, unchanged across retries; your dedup key), `webhook-timestamp`
   (per attempt), `webhook-signature` (one or more `v1,<base64>`, HMAC-SHA256 over `id.timestamp.body`).
-  During a secret rotation Photon signs with both secrets, so either verifies.
+  During a secret rotation Photon signs with both secrets, so either verifies. Deliveries carry no
+  `Photon-Version` header: the signed body's `apiVersion` is the version the event was rendered in.
 - Don't disable verification to make a test pass.
 - The worker that reads the durable store must run `isAllowedMessageEvent` again before any model or tool
   handles a queued `message.received`, including events saved before this filter was deployed. Quarantine
@@ -137,6 +159,9 @@ export async function POST(request: Request): Promise<Response> {
   disables it at once. If losing an event matters, watch for failed deliveries and a disabled destination,
   and reconcile with `listMessages`. Other `4xx` and any
   redirect stop that delivery without retry.
+- A disabled destination says why in `disabledReason.code`: `turned_off` (disabled by someone, or before Photon recorded reasons),
+  `delivery_failures`, `receiver_gone` (the endpoint returned `410`), or `api_version_retired` (see below).
+  Fix the cause, then enable it (ask first).
 - Order holds only within one destination and one event type.
 - Normal deliveries time out after 20 seconds. Events that ask for a synchronous response get two
   seconds; that HTTP response is not a chat message.
@@ -148,6 +173,47 @@ export async function POST(request: Request): Promise<Response> {
   86400). A running receiver keeps the secret it started with: put the new one in the deployed secret
   store and restart or redeploy the receiver before the overlap ends, or its deliveries fail with `400`
   and are not retried. The agent must not run or replay a rotation.
+
+### Change a destination's API version
+
+[Move to a newer API version](https://photon.codes/docs/beta/message-delivery/webhook.md#move-to-a-newer-api-version).
+A destination stays on the API version it was given until someone changes it; upgrading an SDK or
+`Photon-Version` doesn't. Deploy a receiver that parses the new version first, and keep it parsing the old one:
+events queued before the change, such as retries, still arrive in it. Check that each of the destination's
+`enabledEvents` exists in the new version's [event catalog](#event-catalog); `["*"]` needs no check, because
+it covers every type in whichever version the destination is on. A request that keeps a type the new
+version lacks returns `400 INVALID_ARGUMENT`, so tell the user which types would be dropped.
+Then, after the user says yes:
+
+- **No gap:** create a second destination on the new version with the event types you checked (or
+  `--all-events` if the old one has `["*"]`), its own route (for example `/photon/v2`) and its own
+  secret: pipe `signingSecret` into a second key such as `PHOTON_WEBHOOK_SECRET_NEXT`, never over
+  `PHOTON_WEBHOOK_SECRET`, and verify each route with its own secret. Verify it receives, then the
+  person deletes the old one. Deduplicate on `webhook-id`, which is the same on both.
+- **In place** (same ID, URL and secret): use the dashboard or `photon.projects.updateWebhookDestination`
+  with `path: { projectId, destinationId }`. Setting `apiVersion` in the request body requires
+  `@photon-ai/api` 0.14.0 or later. The API version changes only while the destination is disabled. Send
+  `{"apiVersion": "<new>", "status": "disabled"}`, then `{"status": "enabled"}` once the receiver is
+  ready; on a destination that is already disabled, `{"apiVersion": "<new>", "status": "enabled"}` does
+  both. Events produced while it is disabled, and queued events that come due then, are dropped. The
+  first request is accepted because the destination is disabled after it; a change that leaves the
+  destination enabled before and after returns `409 WEBHOOK_DESTINATION_NOT_DISABLED`. If the event list
+  has to change too, the person makes this change in the dashboard: replacing `enabledEvents` is
+  person-managed, and the new list goes in the request that sends `apiVersion`.
+
+When an API version is retired, Photon disables every destination still on it, and never moves one to
+another version for you. The destination shows `disabledReason.code: "api_version_retired"` with
+`supportedVersions` and, when published, a `migrationGuide` link. A destination that was already
+disabled stays as it was and keeps its `disabledReason`. Enabling a destination on a retired version or
+changing its events returns `409 WEBHOOK_API_VERSION_RETIRED` unless the same request moves it to a
+supported version.
+
+`photon project webhook api-version list --project <pho_prj_...> --json` shows each version's
+`status`, `selectable`, `successor` and `retirement`. Decide by `selectable`, not by `status`: a date
+you can choose is `preview`, `latest` or `maintain`, and one you can't is `retired`. On CLI 3.7.x and
+earlier, the command fails with `API_PROTOCOL_ERROR` on this list. Update to CLI 3.8.0 or later.
+`photon api /v1/projects/<pho_prj_...>/webhooks/api-versions` reads the raw list on any version, but
+it is only for reading: don't create or edit a destination on 3.7.x.
 
 ## WebSocket stream (Socket.IO)
 
@@ -185,7 +251,7 @@ const socket = io("https://api.photon.codes", {
 socket.on("connect", () => {
   socket.timeout(10_000).emit("subscribe", { startSeq: cursor, apiVersion: "2026-07-01" }, (error: unknown, result: any) => {
     if (error) { socket.io.engine.close(); return; }
-    if (!result.ok) console.error(result.error.code);
+    if (!result.ok) console.error(result.error.code, result.error.reason, result.error.supportedVersions);
   });
 });
 socket.on("disconnect", () => { epoch++; });
@@ -228,9 +294,11 @@ from the last saved cursor.
 Rules:
 
 - Register listeners before `connect()`. On **every** `connect`, emit `subscribe` once with the last
-  successfully processed cursor, and nothing else first: the server closes a connection that hasn't
-  subscribed within a few seconds (`subscribe_timeout`). Check that the acknowledgement's `apiVersion` is
-  the one you asked for. Use the default namespace; the project goes in `path`.
+  successfully processed cursor and an explicit `apiVersion`, and nothing else first: the server closes
+  a connection that hasn't subscribed within a few seconds (`subscribe_timeout`). Always send
+  `apiVersion`; don't rely on a default. Check that the acknowledgement's `apiVersion` is the one you
+  asked for. Use the default namespace; the project goes in `path`. The `/v1` in the path stays the same
+  for every API version; `apiVersion` picks the event format.
 - Cursors are opaque and can have gaps. If the last processed cursor is `42`, subscribe with `42`, not
   `43`. Never reset to `0` on reconnect. Store one cursor per project and per consumer, outside Git.
 - Process deliveries one at a time and save the cursor only after the handler succeeds. On a failure, stop
@@ -254,4 +322,9 @@ Rules:
 
 Fatal errors close the connection: `protocol_violation` and `frame_too_large` need a code fix;
 `subscribe_timeout`, `slow_consumer`, `capacity`, `server_draining`, `upstream_unavailable` and `internal`
-are retryable through Socket.IO's reconnect.
+are retryable through Socket.IO's reconnect. Branch on `reason` for API version errors:
+
+- `protocol_violation` + `api_version_invalid` (missing, malformed or unknown) or `api_version_retired`: don't
+  retry; pick a date from the error's `supportedVersions` and change the code.
+- `upstream_unavailable` + `api_version_unsupported`: this server can't render that version yet (during a
+  deploy). It is retryable (`retryAfterMs` gives the wait); keep the same cursor and version.

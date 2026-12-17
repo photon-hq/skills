@@ -1,7 +1,7 @@
-# Photon CLI 3.x
+# Photon CLI 3.8.0 or later
 
-Every command and flag on this page was checked against `photon <command> --help` of `@photon-ai/cli`
-3.3.0. For anything not listed, run `photon <command> --help` before you use it. Docs:
+Use `@photon-ai/cli` 3.8.0 or later for the webhook and API version commands shown here. For anything
+not listed, run `photon <command> --help` before you use it. Docs:
 [Photon CLI](https://photon.codes/docs/beta/cli/index.md),
 [command reference](https://photon.codes/docs/beta/cli/reference/index.md) (generated, can lag the CLI).
 
@@ -9,6 +9,7 @@ Every command and flag on this page was checked against `photon <command> --help
 
 - Install and update
 - Global options
+- API versions
 - Sign in
 - Select the organization and project
 - Commands: projects, platform resources, API keys, webhooks, other groups
@@ -17,15 +18,15 @@ Every command and flag on this page was checked against `photon <command> --help
 - JSON output, errors and exit codes
 - Environment variables
 
-What the CLI can't do: send, list or read messages (there is no `photon message` command), upload
-attachments, retry webhook deliveries, or read developer logs. Use MCP or the API for those
+This skill doesn't use the CLI to send, list or read messages, upload attachments, retry webhook
+deliveries or read developer logs (3.8.0 has beta commands for each of these). Use MCP or the API for those
 ([SKILL.md](../SKILL.md#what-each-surface-can-do)).
 
 ## Install and update
 
 ```sh
 npm install --global @photon-ai/cli   # Node.js 22 or newer; pnpm and Bun work too
-photon --version                      # expect 3.x
+photon --version                      # expect 3.8.0 or later
 photon update --check --json          # is a newer version out?
 photon update --json                  # update a global npm, pnpm, Yarn or Bun install, or the binary
 ```
@@ -50,6 +51,14 @@ photon update --json                  # update a global npm, pnpm, Yarn or Bun i
 | `--org <org>` | Organization for this command (or `PHOTON_ORGANIZATION_ID`) |
 | `--debug` | Sanitized HTTP and error diagnostics |
 | `--no-color` | Plain output |
+
+## API versions
+
+Typed commands send the bundled SDK's API date. The build uses `latest`, or the newest `preview` if there is no `latest`. Run `photon auth status --json` to see the build date in `apiVersion`.
+
+Only `photon api` accepts a different request date. An explicit `Photon-Version` header takes precedence over `--photon-version <date>`, then `PHOTON_API_VERSION`, then the build date. Plain `photon auth status` also shows the environment override when set.
+
+For `400 INVALID_API_VERSION` or `410 RETIRED_API_VERSION`, choose a supported date if you supplied an override. Otherwise, upgrade the CLI. A webhook destination's `--api-version` selects its event payload date separately.
 
 ## Sign in
 
@@ -149,19 +158,23 @@ handles key rotation and revocation in the dashboard after deploying and verifyi
 [Webhooks](https://photon.codes/docs/beta/cli/projects/webhooks.md)
 
 ```sh
-photon project webhook api-version list --project <pho_prj_...> --json     # "selectable": true
-photon project webhook event-type list --api-version 2026-07-01 --project <pho_prj_...> --json
+photon project webhook api-version list --project <pho_prj_...> --json     # "selectable": true, status
+photon event-type list --api-version 2026-07-01 --json                     # beta; no sign-in needed
 photon project webhook list|view <pho_whd_...> --project <pho_prj_...> --json
 photon project webhook create --name <name> --url https://... --api-version 2026-07-01 \
-  --event message.received [--status disabled] [--idempotency-key <key>] --project <pho_prj_...> --json   # secret once
-photon project webhook edit <pho_whd_...> --status enabled|disabled --project <pho_prj_...>
+  --event message.received [--status disabled] [--idempotency-key <key>] --project <pho_prj_...> --yes --json   # secret once
+photon project webhook edit <pho_whd_...> --status enabled|disabled --project <pho_prj_...> --yes
 # Create it disabled while the receiver isn't deployed yet, so failed deliveries don't pile up; enable it once
 # an unsigned POST to the public URL returns 400.
 ```
 
-`--all-events` subscribes to every event type. A destination's API version is fixed; to upgrade, run a
-second destination on the new version, verify it, then ask the person to remove the old one in the
-dashboard. `edit --event` is person-managed because it replaces the whole subscription.
+`--all-events` subscribes to every event type in the destination's API version. A destination keeps its
+API version until someone changes it, which is allowed only while it is disabled; a retired version disables it
+([events.md](events.md#change-a-destinations-api-version)). To upgrade without a gap, run a second
+destination on the new version with its own route and secret key, verify it, then ask the person to
+remove the old one in the dashboard.
+`edit --event` is person-managed because it replaces the whole subscription; so is an in-place version
+change that also changes the event list.
 
 ### Other groups
 
@@ -193,7 +206,7 @@ OAuth client secret creation and all secret rotation commands are person-only; t
 ```sh
 set -o pipefail
 photon project webhook create --project <pho_prj_...> --name my-agent --url https://example.com/photon \
-  --api-version 2026-07-01 --event message.received --json \
+  --api-version 2026-07-01 --event message.received --yes --json \
   | node <this skill>/scripts/store-secret.mjs --field signingSecret --key PHOTON_WEBHOOK_SECRET --file .env.local
 ```
 
@@ -249,8 +262,9 @@ perform. Never retry a person-only purchase, assignment or resource change; the 
   command that costs money, can't be undone or changes live traffic fails with `CONFIRMATION_REQUIRED`
   and changes nothing until `--yes` is passed. The agent must never pass `--yes` to a person-only
   purchase, assignment, delete, release, disconnect, revoke, rotate or cancel command; pass `--yes` only
-  on an agent-permitted command (`photon operation replay` of an approved creation, or
-  `voice profile inbound set` on a profile with assigned lines) after the user said yes to that exact change.
+  on an agent-permitted command (`photon operation replay` of an approved creation,
+  `voice profile inbound set` on a profile with assigned lines, `project webhook create`, or
+  `project webhook edit --status`) after the user said yes to that exact change.
 
 ## Environment variables
 
@@ -259,7 +273,7 @@ perform. Never retry a person-only purchase, assignment or resource change; the 
 | `PHOTON_API_TOKEN` | A key every command uses instead of the stored sign-in |
 | `PHOTON_PROJECT_ID` | Project, below `--project` |
 | `PHOTON_ORGANIZATION_ID` | Organization, below `--org` |
-| `PHOTON_API_VERSION` | Overrides the `Photon-Version` the CLI sends (default `2026-07-01`) |
+| `PHOTON_API_VERSION` | Request date for `photon api` only, overridden by an explicit `Photon-Version` header or `--photon-version` |
 | `PHOTON_NO_INPUT` | Same as `--no-input` |
 | `PHOTON_NO_UPDATE_NOTIFIER` | Turns off the daily update check |
 | `CI` | No questions, no spinner, no update check |
