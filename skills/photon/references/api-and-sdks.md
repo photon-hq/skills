@@ -390,10 +390,11 @@ Timestamps are RFC 3339 in UTC (`2026-01-01T00:00:00Z`).
 
 ## Acting for a person with OAuth
 
-For a product that acts on behalf of Photon users ([auth.md](https://photon.codes/auth.md)): register a
-client at `https://auth.photon.codes/oauth2/register` (dynamic registration), get a token with the
-authorization code flow with PKCE (`S256`) or the device flow, request `offline_access` for a refresh
-token, and send it as a Bearer token. The API intersects the consented scopes with each operation; an
-empty intersection is `403 INSUFFICIENT_SCOPE`. Photon has no agent self-registration: an agent can't
-create an account or credentials without a person. For products that whole organizations install, see
+Tokens come from `https://oauth.photon.codes`, and [auth.md](https://photon.codes/auth.md) is the source
+of truth for getting one. An agent that acts for a person but can't open a browser for them registers
+itself there: the person enters a code, signs in or signs up, and approves. A product that can open a
+browser registers a client at `https://oauth.photon.codes/oauth2/register` (dynamic registration), uses
+the authorization code flow with PKCE (`S256`), and requests `offline_access` for a refresh token. Send
+the token as a Bearer token. The API intersects the consented scopes with each operation; an empty
+intersection is `403 INSUFFICIENT_SCOPE`. For products that whole organizations install, see
 [apps.md](apps.md).
