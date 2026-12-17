@@ -97,11 +97,11 @@ IDs (`getCurrentOrganization`, `listProjects`, `sendMessage`, ...). Details: [cl
 
 | Who calls Photon | Credential | Variable the docs use |
 | --- | --- | --- |
-| The user, or an agent working for them | `photon login` device sign-in, or the hosted MCP server's OAuth | none |
+| The user, or an agent working for them | `photon login` device sign-in, the hosted MCP server's OAuth, or [auth.md](https://photon.codes/auth.md) agent registration | none |
 | An app's own calls in one project | Project API key `pho_sk_...` | `PHOTON_API_KEY` |
 | CI and scheduled jobs | Service identity API key `pho_scred_...` | `PHOTON_API_TOKEN` (CLI) |
 | Automation that must act as the account, the local MCP server | Account service key `pho_ask_...` | `PHOTON_API_TOKEN` (CLI), `PHOTON_API_KEY` (local MCP) |
-| A product acting for a person | OAuth access token from `https://auth.photon.codes` | your app's token store |
+| A product acting for a person | OAuth access token from `https://oauth.photon.codes` ([auth.md](https://photon.codes/auth.md)) | your app's token store |
 
 Every credential goes in `Authorization: Bearer`. A project API key works only under
 `/v1/projects/{projectId}` for its own project. Project API key permissions are `project:read`,
