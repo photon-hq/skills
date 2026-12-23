@@ -304,7 +304,7 @@ channel accepts; a type the channel doesn't take answers `422 UNSUPPORTED_CONTEN
 | Take a reaction back | `{ type: "message.delete" }` with `parentMessageId` set to the reaction message |
 | Unsend | `{ type: "message.delete" }` with `parentMessageId` set to the message |
 | Typing | `{ type: "typing", active: true }`; `false` to stop |
-| Read receipt | `{ type: "message.read" }` with `parentMessageId` set to the incoming message ID |
+| Read receipt | Not a `content` type: call `markSpaceRead` with the `spaceId`. It marks the whole conversation read, on iMessage and personal WhatsApp direct chats |
 | Email body | `{ type: "text", format: "html", text }`, or a `group` of a plain and an HTML part ([channels/email.md](channels/email.md)) |
 
 Received content arrives the same way: an edit, reaction or deletion is a `message.received` event whose

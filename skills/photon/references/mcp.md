@@ -71,7 +71,7 @@ changes stay with the person in the dashboard.
 | Job | Tools |
 | --- | --- |
 | Organization, projects | `getCurrentOrganization`, `listProjects`, `getProject` |
-| Messages | `sendMessage`, `listMessages`, `getMessage`, `countMessages`, `markMessageRead`, `setSpaceTyping` |
+| Messages | `sendMessage`, `listMessages`, `getMessage`, `countMessages`, `markSpaceRead`, `setSpaceTyping` |
 | Start a conversation | `listUsers`, `listSpaces`, `createOrGetUser`, `createOrGetSpace` |
 | Lines and numbers | `getProjectImessagePlatform`, `listSharedLineAssignments`, `listResources`, `getResource`, `listOperations`, `getOperation` |
 | Other channels | `getWhatsappBusinessAccount` |
