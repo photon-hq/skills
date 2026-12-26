@@ -81,6 +81,11 @@ Ask the user first: a destination is a change, and its `whsec_...` signing secre
      | node <this skill>/scripts/store-secret.mjs --field signingSecret --key PHOTON_WEBHOOK_SECRET --file .env.local
    ```
 
+   Repeat `--event` for any other events the app handles: API apps that edit or delete messages should also
+   subscribe to `message.updated`, `message.deleted`, `message.update.failed` and `message.delete.failed`;
+   the Chat SDK adapter routes only `message.received` on 0.3.x–0.4.x and adds `message.updated` and
+   `message.deleted` from 0.5.0.
+
 4. Check it with `photon project webhook list --project <id> --json` (the destination is `enabled`).
 
 If the destination was created but the secret never reached the file, replay its record

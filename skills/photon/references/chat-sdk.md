@@ -72,8 +72,9 @@ automated line in the project: two echo bots answer each other forever.
 
 ### Receive messages
 
-Webhook (public HTTPS): create a destination subscribed to `message.received`
-([events.md](events.md#create-a-destination)), then pass the original `Request`, unparsed:
+Webhook (public HTTPS): create a destination subscribed to `message.received`—plus `message.updated` and
+`message.deleted` on adapter 0.5.0+ if handling edits, deletions or reaction removals
+([events.md](events.md#create-a-destination))—then pass the original `Request`, unparsed:
 
 ```ts
 // app/api/webhooks/photon/route.ts (Next.js)
@@ -151,8 +152,8 @@ Edits and deletions need adapter 0.5.0 or later. From 0.5.0, `deleteMessage` cal
 `deleteMessage`, and `onMessageUpdated`, `onMessageDeleted` and reaction removals come from
 `message.updated` and `message.deleted` under the original Message ID: subscribe the webhook destination to
 both as well as `message.received`, or these changes are missed. Older adapters (0.3.x, 0.4.x) send
-`deleteMessage` as `message.delete` content through `sendMessage` instead, and don't route edits or
-deletions: upgrade, or call the API's `deleteMessage` yourself. Support depends on the
+`deleteMessage` as `message.delete` content through `sendMessage` instead, and route only `message.received`
+(ignoring `message.updated` and `message.deleted`): upgrade, or call the API's `deleteMessage` yourself. Support depends on the
 channel; an unsupported operation raises Chat SDK's `NotImplementedError`.
 
 ### Migrating from the 1.0 iMessage adapter
