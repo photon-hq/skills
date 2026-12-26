@@ -21,7 +21,7 @@ It replaces the retired `@photon-ai/chat-adapter-imessage` (Photon 1.0). It is a
 pnpm add chat @photon-ai/chat-adapter @chat-adapter/state-redis
 ```
 
-Node.js 20 or newer, server side only. Use a persistent state adapter (the docs use Redis) for
+Node.js 22 or newer (adapter 0.4.0 and later; 0.3.x ran on Node.js 20), server side only. Use a persistent state adapter (the docs use Redis) for
 subscriptions, deduplication and the WebSocket resume cursor; in-memory state is lost on restart.
 
 | Environment variable | Option | Purpose |
@@ -155,7 +155,11 @@ unsupported operation raises Chat SDK's `NotImplementedError`.
 Deleting a message and receiving edits, deletions and reaction removals need adapter 0.5.0 or later. From
 0.5.0, `deleteMessage` calls the API's `deleteMessage`, and `onMessageUpdated`, `onMessageDeleted` and
 reaction removals come from `message.updated` and `message.deleted` under the original Message ID:
-subscribe the webhook destination to both as well as `message.received`, or these changes are missed. Older
+subscribe the webhook destination to both as well as `message.received`, or these changes are missed.
+These callbacks only cover messages the agent received: the adapter ignores `message.updated` and
+`message.deleted` for the agent's own messages, and it has no callback for `message.update.failed` or
+`message.delete.failed`. To learn whether your own edit or deletion went through, subscribe to those four
+events and handle them in a separate handler next to the adapter's. Older
 adapters (0.3.x, 0.4.x) still send `editMessage` and `deleteMessage` as `message.update` and
 `message.delete` content through `sendMessage`, and ignore `message.updated` and `message.deleted`: upgrade,
 or call the API yourself.
