@@ -293,31 +293,61 @@ The Chat SDK adapter does the same with `openDM` ([chat-sdk.md](chat-sdk.md#thre
 
 ## Attachments, reactions, edits, typing and read receipts
 
-Use `sendMessage` with the corresponding `content` type. Check the Send a Message page for what each
-channel accepts; a type the channel doesn't take answers `422 UNSUPPORTED_CONTENT`.
+Send files, reactions and typing with `sendMessage` and the corresponding `content` type. Check the Send a
+Message page for what each channel accepts; a type the channel doesn't take answers
+`422 UNSUPPORTED_CONTENT`. Edits and deletions are their own requests on the Message, and a read receipt is
+a request on the Space.
 
 | Do | How |
 | --- | --- |
 | Send a file | Upload it with `uploadAttachment` ([request format](https://photon.codes/docs/beta/api-client/sdk/projects/upload-attachment.md)), then send `{ type: "attachment", attachmentId }` |
 | Read a received file | `downloadAttachment` with the attachment's ID (needs `project:read`) |
 | React | `{ type: "reaction", reaction: "👍" }` with `parentMessageId` set to the message |
-| Take a reaction back | `{ type: "message.delete" }` with `parentMessageId` set to the reaction message |
-| Unsend | `{ type: "message.delete" }` with `parentMessageId` set to the message |
+| Edit | `updateMessage` (`PATCH /v1/projects/{projectId}/messages/{messageId}`) with `body: { content }`, the same content type as before ([Update a Message](https://photon.codes/docs/beta/api-client/sdk/projects/update-message.md)) |
+| Unsend | `deleteMessage` (`DELETE /v1/projects/{projectId}/messages/{messageId}`), no body ([Delete a Message](https://photon.codes/docs/beta/api-client/sdk/projects/delete-message.md)) |
+| Take a reaction back | `deleteMessage` with the reaction message's own ID |
 | Typing | `{ type: "typing", active: true }`; `false` to stop |
 | Read receipt | Not a `content` type: call `markSpaceRead` with the `spaceId`. It marks the whole conversation read, on iMessage and personal WhatsApp direct chats |
 | Email body | `{ type: "text", format: "html", text }`, or a `group` of a plain and an HTML part ([channels/email.md](channels/email.md)) |
 
-Received content arrives the same way: an edit, reaction or deletion is a `message.received` event whose
-content is `message.update`, `reaction` or `message.delete`. Handle unknown content types with a default
-branch. These shapes changed in 0.7.0 (`text.update` and the reaction `action` field are gone).
+`updateMessage` and `deleteMessage` need `project:write` and return an empty `202`: accepted, not done.
+The result arrives as an event: `message.updated` or `message.update.failed`, `message.deleted` or
+`message.delete.failed`. `deleteMessage` returns `204` when the message is already deleted. Each channel
+has its own limits: an iMessage text can be edited up to 5 times within 15 minutes, and an iMessage unsent
+within 2 minutes (taking back a reaction has no time limit). A message that can't be changed answers
+`409 MESSAGE_NOT_EDITABLE` or `409 MESSAGE_NOT_DELETABLE`; a channel without the operation answers
+`422 OPERATION_UNAVAILABLE`.
+
+```typescript
+// Same `photon` and `projectId` as above. `messageId` is the ID of a message your agent sent.
+await photon.projects.updateMessage({
+  path: { projectId, messageId },
+  headers: { idempotencyKey: `edit:${messageId}:1` }, // a new key for each new edit
+  body: { content: { type: "text", format: "plain", text: "The meeting is on Friday at 4 PM." } },
+});
+```
+
+Unsending is a separate call; ask the user first, it can't be undone:
+
+```typescript
+await photon.projects.deleteMessage({ path: { projectId, messageId } });
+```
+
+Received changes work the same way. A reaction is a `message.received` event with `reaction` content. An
+edit or a deletion, yours or the other person's, is a `message.updated` or `message.deleted` event that
+carries the whole Message under its original ID (`deletedAt` set after a deletion), not a new message.
+Handle unknown content types with a default branch. To get these outcomes on a webhook, subscribe the
+destination to `message.updated`, `message.deleted`, `message.update.failed` and `message.delete.failed`
+as well as `message.received` (one `--event` flag each on `photon project webhook create`;
+[events.md](events.md#create-a-destination)); the WebSocket stream delivers every event type.
 MCP has no attachment tools; the CLI has no message commands.
 
 ## Message status
 
 A message's `status` is `received` (inbound), then for outbound `dispatched`, `accepted`, `delivered` or
 `failed`. A failed message carries `failure` with a `code` and `message`. Read it with `getMessage` or
-`listMessages` (both need `project:read`). The documented webhook event is `message.received`; list the
-catalog for your API version with `photon event-type list --api-version <date>` before relying on any
+`listMessages` (both need `project:read`). Beyond `message.received` and the edit/delete events above, list
+the catalog for your API version with `photon event-type list --api-version <date>` before relying on any
 other event. Debugging a message that didn't arrive: [debugging.md](debugging.md).
 
 ## Pagination

@@ -24,8 +24,9 @@ inside them.
 ## Event shape
 
 A `message.received` event has an `id`, a `type`, an `apiVersion`, and the message under `data.object` (a
-Photon `Message`, with `space`, `sentBy`, `receivedBy` and `content`). Reactions, edits and deletions arrive
-as content inside `message.received`. An API version is a date such as `2026-07-01`; the event's
+Photon `Message`, with `space`, `sentBy`, `receivedBy` and `content`). Reactions arrive as content inside
+`message.received`; an edit or a deletion is a `message.updated` or `message.deleted` event carrying the whole
+Message under its original ID. An API version is a date such as `2026-07-01`; the event's
 `apiVersion` decides which event types exist and which fields they have. The event `id` doesn't depend on
 the API version. Sources: [Event types](https://photon.codes/docs/beta/message-delivery/event-types.md),
 [Convex](https://photon.codes/docs/beta/integrations/convex.md#turns),
@@ -80,6 +81,12 @@ Ask the user first: a destination is a change, and its `whsec_...` signing secre
      | node <this skill>/scripts/store-secret.mjs --field signingSecret --key PHOTON_WEBHOOK_SECRET --file .env.local
    ```
 
+   Repeat `--event` for any other events the app handles: apps that edit or delete messages through the API
+   should also subscribe to `message.updated`, `message.deleted`, `message.update.failed` and
+   `message.delete.failed`; the Chat SDK adapter routes only `message.received` on 0.3.x and 0.4.x and adds
+   `message.updated` and `message.deleted` from 0.5.0. On a destination that already exists, the person
+   changes the events in the dashboard ([cli.md](cli.md#commands)).
+
 4. Check it with `photon project webhook list --project <id> --json` (the destination is `enabled`).
 
 If the destination was created but the secret never reached the file, replay its record
@@ -117,6 +124,8 @@ if (!secret) throw new Error("PHOTON_WEBHOOK_SECRET is required");
 declare function saveOnce(eventId: string, event: unknown): Promise<void>;
 declare function isAllowedMessageEvent(event: any): boolean;
 declare function quarantineEvent(event: unknown): Promise<void>;
+// Events that carry someone's message: new messages, and edits and deletions of them.
+const MESSAGE_EVENTS = new Set(["message.received", "message.updated", "message.deleted"]);
 
 export async function POST(request: Request): Promise<Response> {
   const rawBody = await request.text(); // the body exactly as it arrived
@@ -127,7 +136,7 @@ export async function POST(request: Request): Promise<Response> {
     throw error;
   }
   const event: unknown = JSON.parse(rawBody);
-  if ((event as any)?.type === "message.received" && !isAllowedMessageEvent(event)) {
+  if (MESSAGE_EVENTS.has((event as any)?.type) && !isAllowedMessageEvent(event)) {
     await quarantineEvent(event); // never enqueue unknown senders for a model or tool
     return new Response(null, { status: 204 });
   }
@@ -147,8 +156,13 @@ export async function POST(request: Request): Promise<Response> {
   `Photon-Version` header: the signed body's `apiVersion` is the version the event was rendered in.
 - Don't disable verification to make a test pass.
 - The worker that reads the durable store must run `isAllowedMessageEvent` again before any model or tool
-  handles a queued `message.received`, including events saved before this filter was deployed. Quarantine
-  older queued events that fail the allowlist and do not drain them into the model.
+  handles a queued `message.received`, `message.updated` or `message.deleted`, including events saved
+  before this filter was deployed. Quarantine older queued events that fail the allowlist and do not
+  drain them into the model.
+- `message.updated` and `message.deleted` also report your own edits and deletions. There
+  `data.object.status` isn't `received` and `sentBy` is your agent, so a sender allowlist alone would
+  quarantine them. Let `isAllowedMessageEvent` accept them for your own project and agents, use them only
+  to record the outcome, and never pass them to a model or tool.
 
 ### Acknowledge, retries and ordering
 
@@ -239,6 +253,7 @@ let pending = 0;
 let queue = Promise.resolve();
 declare function isAllowedMessageEvent(event: any): boolean;
 declare function quarantineEvent(event: unknown): Promise<void>;
+const MESSAGE_EVENTS = new Set(["message.received", "message.updated", "message.deleted"]);
 
 const socket = io("https://api.photon.codes", {
   path: `/v1/projects/${process.env.PHOTON_PROJECT_ID}/events/ws`,
@@ -265,7 +280,7 @@ socket.on("delivery", (event, { seq }) => {
   }
   queue = queue.then(async () => {
     if (generation !== epoch || seq <= cursor) return; // dropped, or replayed after a reconnect
-    if (event?.type === "message.received" && !isAllowedMessageEvent(event)) {
+    if (MESSAGE_EVENTS.has(event?.type) && !isAllowedMessageEvent(event)) {
       await quarantineEvent(event); // never pass unknown senders to a model or tool
       await saveCursor(seq);
       cursor = seq;
@@ -305,7 +320,10 @@ Rules:
   before handling later deliveries and resume from the saved cursor. Redelivery happens, so handlers must
   be idempotent.
 - `isAllowedMessageEvent` must compare a static project, channel, sender and recipient allowlist before
-  `handleEvent` can call a model or tool. Quarantine unknown events without interpreting their content.
+  `handleEvent` can call a model or tool, for `message.received` and for edits and deletions
+  (`message.updated`, `message.deleted`) alike. Quarantine unknown events without interpreting their
+  content. A handler that doesn't act on edits or deletions should discard them. Events about your own
+  edits and deletions follow the rule under [Verify the signature](#verify-the-signature).
 - Until the first event is handled and its cursor saved, there is no checkpoint: starting with `0`
   delivers only new events, and anything sent before the first acknowledgement is never delivered over
   the stream ([Client examples](https://photon.codes/docs/beta/api-reference/websocket/example.md#checkpointed-examples)).
