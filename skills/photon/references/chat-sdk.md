@@ -143,8 +143,12 @@ Call the adapter's `openDM`: Chat SDK's own `bot.openDM()` doesn't recognize Pho
 ### Feature support
 
 Text and Markdown (raw HTML dropped), file uploads (text and each file as separate messages), inbound
-attachments with `fetchData()`, streaming collected into one message, edit and delete (`message.update`,
-`message.delete`), reactions in and out, `fetchMessages`, `fetchThread`, `markAsRead`. Support depends on the
+attachments with `fetchData()`, streaming collected into one message, `deleteMessage` (calls the API's
+`deleteMessage`), sending reactions, `onReaction` (including removals), `onMessageUpdated` and
+`onMessageDeleted` (under the original Message ID), `fetchMessages`, `fetchThread`, `markAsRead` (marks the
+whole Space read). `editMessage` and `removeReaction` aren't supported yet and throw `NotImplementedError`; to
+edit, call the API's `updateMessage`. Subscribe the webhook destination to `message.updated` and
+`message.deleted` as well as `message.received`, or edits and deletions are missed. Support depends on the
 channel; an unsupported operation raises Chat SDK's `NotImplementedError`.
 
 ### Migrating from the 1.0 iMessage adapter

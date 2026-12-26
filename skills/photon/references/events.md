@@ -24,8 +24,9 @@ inside them.
 ## Event shape
 
 A `message.received` event has an `id`, a `type`, an `apiVersion`, and the message under `data.object` (a
-Photon `Message`, with `space`, `sentBy`, `receivedBy` and `content`). Reactions, edits and deletions arrive
-as content inside `message.received`. An API version is a date such as `2026-07-01`; the event's
+Photon `Message`, with `space`, `sentBy`, `receivedBy` and `content`). Reactions arrive as content inside
+`message.received`; an edit or a deletion is a `message.updated` or `message.deleted` event carrying the whole
+Message under its original ID. An API version is a date such as `2026-07-01`; the event's
 `apiVersion` decides which event types exist and which fields they have. The event `id` doesn't depend on
 the API version. Sources: [Event types](https://photon.codes/docs/beta/message-delivery/event-types.md),
 [Convex](https://photon.codes/docs/beta/integrations/convex.md#turns),
