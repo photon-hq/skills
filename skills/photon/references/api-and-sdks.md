@@ -313,15 +313,16 @@ a request on the Space.
 `updateMessage` and `deleteMessage` need `project:write` and return an empty `202`: accepted, not done.
 The result arrives as an event: `message.updated` or `message.update.failed`, `message.deleted` or
 `message.delete.failed`. `deleteMessage` returns `204` when the message is already deleted. Each channel
-has its own limits; for example iMessage edits within 15 minutes (5 edits) and unsends within 2 minutes,
-and anything else answers `409 MESSAGE_NOT_EDITABLE` or `409 MESSAGE_NOT_DELETABLE`. A channel without the
-operation answers `422 OPERATION_UNAVAILABLE`.
+has its own limits: an iMessage text can be edited up to 5 times within 15 minutes, and an iMessage unsent
+within 2 minutes (taking back a reaction has no time limit). A message that can't be changed answers
+`409 MESSAGE_NOT_EDITABLE` or `409 MESSAGE_NOT_DELETABLE`; a channel without the operation answers
+`422 OPERATION_UNAVAILABLE`.
 
 ```typescript
-// Same `photon` and `projectId` as above. `sent` is a message your agent sent.
+// Same `photon` and `projectId` as above. `messageId` is the ID of a message your agent sent.
 await photon.projects.updateMessage({
-  path: { projectId, messageId: sent.id },
-  headers: { idempotencyKey: `edit:${sent.id}:1` },
+  path: { projectId, messageId },
+  headers: { idempotencyKey: `edit:${messageId}:1` }, // a new key for each new edit
   body: { content: { type: "text", format: "plain", text: "The meeting is on Friday at 4 PM." } },
 });
 ```
@@ -329,7 +330,7 @@ await photon.projects.updateMessage({
 Unsending is a separate call; ask the user first, it can't be undone:
 
 ```typescript
-await photon.projects.deleteMessage({ path: { projectId, messageId: sent.id } });
+await photon.projects.deleteMessage({ path: { projectId, messageId } });
 ```
 
 Received changes work the same way. A reaction is a `message.received` event with `reaction` content. An

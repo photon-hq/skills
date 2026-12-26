@@ -72,9 +72,10 @@ automated line in the project: two echo bots answer each other forever.
 
 ### Receive messages
 
-Webhook (public HTTPS): create a destination subscribed to `message.received`—plus `message.updated` and
-`message.deleted` on adapter 0.5.0+ if handling edits, deletions or reaction removals
-([events.md](events.md#create-a-destination))—then pass the original `Request`, unparsed:
+Webhook (public HTTPS): create a destination subscribed to `message.received`
+([events.md](events.md#create-a-destination)). On adapter 0.5.0 or later, also subscribe it to
+`message.updated` and `message.deleted` to handle edits, deletions and reaction removals. Then pass the
+original `Request`, unparsed:
 
 ```ts
 // app/api/webhooks/photon/route.ts (Next.js)
@@ -145,16 +146,19 @@ Call the adapter's `openDM`: Chat SDK's own `bot.openDM()` doesn't recognize Pho
 
 Text and Markdown (raw HTML dropped), file uploads (text and each file as separate messages), inbound
 attachments with `fetchData()`, streaming collected into one message, sending reactions, `onReaction`,
-`fetchMessages`, `fetchThread`, `markAsRead` (marks the whole Space read). `editMessage` and `removeReaction`
-throw `NotImplementedError`; to edit, call the API's `updateMessage`.
+`fetchMessages`, `fetchThread`, `markAsRead` (marks the whole Space read). Support depends on the channel; an
+unsupported operation raises Chat SDK's `NotImplementedError`.
 
-Edits and deletions need adapter 0.5.0 or later. From 0.5.0, `deleteMessage` calls the API's
-`deleteMessage`, and `onMessageUpdated`, `onMessageDeleted` and reaction removals come from
-`message.updated` and `message.deleted` under the original Message ID: subscribe the webhook destination to
-both as well as `message.received`, or these changes are missed. Older adapters (0.3.x, 0.4.x) send
-`deleteMessage` as `message.delete` content through `sendMessage` instead, and route only `message.received`
-(ignoring `message.updated` and `message.deleted`): upgrade, or call the API's `deleteMessage` yourself. Support depends on the
-channel; an unsupported operation raises Chat SDK's `NotImplementedError`.
+`removeReaction` throws it in every version, and `editMessage` from 0.5.0. To edit, call the API's
+`updateMessage`; to take a reaction back, call the API's `deleteMessage` with the reaction message's ID.
+
+Deleting a message and receiving edits, deletions and reaction removals need adapter 0.5.0 or later. From
+0.5.0, `deleteMessage` calls the API's `deleteMessage`, and `onMessageUpdated`, `onMessageDeleted` and
+reaction removals come from `message.updated` and `message.deleted` under the original Message ID:
+subscribe the webhook destination to both as well as `message.received`, or these changes are missed. Older
+adapters (0.3.x, 0.4.x) still send `editMessage` and `deleteMessage` as `message.update` and
+`message.delete` content through `sendMessage`, and ignore `message.updated` and `message.deleted`: upgrade,
+or call the API yourself.
 
 ### Migrating from the 1.0 iMessage adapter
 

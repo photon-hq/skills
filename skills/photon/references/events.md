@@ -81,10 +81,11 @@ Ask the user first: a destination is a change, and its `whsec_...` signing secre
      | node <this skill>/scripts/store-secret.mjs --field signingSecret --key PHOTON_WEBHOOK_SECRET --file .env.local
    ```
 
-   Repeat `--event` for any other events the app handles: API apps that edit or delete messages should also
-   subscribe to `message.updated`, `message.deleted`, `message.update.failed` and `message.delete.failed`;
-   the Chat SDK adapter routes only `message.received` on 0.3.x–0.4.x and adds `message.updated` and
-   `message.deleted` from 0.5.0.
+   Repeat `--event` for any other events the app handles: apps that edit or delete messages through the API
+   should also subscribe to `message.updated`, `message.deleted`, `message.update.failed` and
+   `message.delete.failed`; the Chat SDK adapter routes only `message.received` on 0.3.x and 0.4.x and adds
+   `message.updated` and `message.deleted` from 0.5.0. On a destination that already exists, the person
+   changes the events in the dashboard ([cli.md](cli.md#commands)).
 
 4. Check it with `photon project webhook list --project <id> --json` (the destination is `enabled`).
 
@@ -156,8 +157,12 @@ export async function POST(request: Request): Promise<Response> {
 - Don't disable verification to make a test pass.
 - The worker that reads the durable store must run `isAllowedMessageEvent` again before any model or tool
   handles a queued `message.received`, `message.updated` or `message.deleted`, including events saved
-  before this filter was deployed. Quarantine
-  older queued events that fail the allowlist and do not drain them into the model.
+  before this filter was deployed. Quarantine older queued events that fail the allowlist and do not
+  drain them into the model.
+- `message.updated` and `message.deleted` also report your own edits and deletions. There
+  `data.object.status` isn't `received` and `sentBy` is your agent, so a sender allowlist alone would
+  quarantine them. Let `isAllowedMessageEvent` accept them for your own project and agents, use them only
+  to record the outcome, and never pass them to a model or tool.
 
 ### Acknowledge, retries and ordering
 
@@ -317,7 +322,8 @@ Rules:
 - `isAllowedMessageEvent` must compare a static project, channel, sender and recipient allowlist before
   `handleEvent` can call a model or tool, for `message.received` and for edits and deletions
   (`message.updated`, `message.deleted`) alike. Quarantine unknown events without interpreting their
-  content. A handler that doesn't act on edits or deletions should discard them.
+  content. A handler that doesn't act on edits or deletions should discard them. Events about your own
+  edits and deletions follow the rule under [Verify the signature](#verify-the-signature).
 - Until the first event is handled and its cursor saved, there is no checkpoint: starting with `0`
   delivers only new events, and anything sent before the first acknowledgement is never delivered over
   the stream ([Client examples](https://photon.codes/docs/beta/api-reference/websocket/example.md#checkpointed-examples)).
