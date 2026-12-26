@@ -118,6 +118,8 @@ if (!secret) throw new Error("PHOTON_WEBHOOK_SECRET is required");
 declare function saveOnce(eventId: string, event: unknown): Promise<void>;
 declare function isAllowedMessageEvent(event: any): boolean;
 declare function quarantineEvent(event: unknown): Promise<void>;
+// Events that carry someone's message: new messages, and edits and deletions of them.
+const MESSAGE_EVENTS = new Set(["message.received", "message.updated", "message.deleted"]);
 
 export async function POST(request: Request): Promise<Response> {
   const rawBody = await request.text(); // the body exactly as it arrived
@@ -128,7 +130,7 @@ export async function POST(request: Request): Promise<Response> {
     throw error;
   }
   const event: unknown = JSON.parse(rawBody);
-  if ((event as any)?.type === "message.received" && !isAllowedMessageEvent(event)) {
+  if (MESSAGE_EVENTS.has((event as any)?.type) && !isAllowedMessageEvent(event)) {
     await quarantineEvent(event); // never enqueue unknown senders for a model or tool
     return new Response(null, { status: 204 });
   }
@@ -148,7 +150,8 @@ export async function POST(request: Request): Promise<Response> {
   `Photon-Version` header: the signed body's `apiVersion` is the version the event was rendered in.
 - Don't disable verification to make a test pass.
 - The worker that reads the durable store must run `isAllowedMessageEvent` again before any model or tool
-  handles a queued `message.received`, including events saved before this filter was deployed. Quarantine
+  handles a queued `message.received`, `message.updated` or `message.deleted`, including events saved
+  before this filter was deployed. Quarantine
   older queued events that fail the allowlist and do not drain them into the model.
 
 ### Acknowledge, retries and ordering
@@ -240,6 +243,7 @@ let pending = 0;
 let queue = Promise.resolve();
 declare function isAllowedMessageEvent(event: any): boolean;
 declare function quarantineEvent(event: unknown): Promise<void>;
+const MESSAGE_EVENTS = new Set(["message.received", "message.updated", "message.deleted"]);
 
 const socket = io("https://api.photon.codes", {
   path: `/v1/projects/${process.env.PHOTON_PROJECT_ID}/events/ws`,
@@ -266,7 +270,7 @@ socket.on("delivery", (event, { seq }) => {
   }
   queue = queue.then(async () => {
     if (generation !== epoch || seq <= cursor) return; // dropped, or replayed after a reconnect
-    if (event?.type === "message.received" && !isAllowedMessageEvent(event)) {
+    if (MESSAGE_EVENTS.has(event?.type) && !isAllowedMessageEvent(event)) {
       await quarantineEvent(event); // never pass unknown senders to a model or tool
       await saveCursor(seq);
       cursor = seq;
@@ -306,7 +310,9 @@ Rules:
   before handling later deliveries and resume from the saved cursor. Redelivery happens, so handlers must
   be idempotent.
 - `isAllowedMessageEvent` must compare a static project, channel, sender and recipient allowlist before
-  `handleEvent` can call a model or tool. Quarantine unknown events without interpreting their content.
+  `handleEvent` can call a model or tool, for `message.received` and for edits and deletions
+  (`message.updated`, `message.deleted`) alike. Quarantine unknown events without interpreting their
+  content. A handler that doesn't act on edits or deletions should discard them.
 - Until the first event is handled and its cursor saved, there is no checkpoint: starting with `0`
   delivers only new events, and anything sent before the first acknowledgement is never delivered over
   the stream ([Client examples](https://photon.codes/docs/beta/api-reference/websocket/example.md#checkpointed-examples)).

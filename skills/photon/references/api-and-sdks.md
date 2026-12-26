@@ -324,13 +324,21 @@ await photon.projects.updateMessage({
   headers: { idempotencyKey: `edit:${sent.id}:1` },
   body: { content: { type: "text", format: "plain", text: "The meeting is on Friday at 4 PM." } },
 });
+```
+
+Unsending is a separate call; ask the user first, it can't be undone:
+
+```typescript
 await photon.projects.deleteMessage({ path: { projectId, messageId: sent.id } });
 ```
 
 Received changes work the same way. A reaction is a `message.received` event with `reaction` content. An
 edit or a deletion, yours or the other person's, is a `message.updated` or `message.deleted` event that
 carries the whole Message under its original ID (`deletedAt` set after a deletion), not a new message.
-Handle unknown content types with a default branch.
+Handle unknown content types with a default branch. To get these outcomes on a webhook, subscribe the
+destination to `message.updated`, `message.deleted`, `message.update.failed` and `message.delete.failed`
+as well as `message.received` (one `--event` flag each on `photon project webhook create`;
+[events.md](events.md#create-a-destination)); the WebSocket stream delivers every event type.
 MCP has no attachment tools; the CLI has no message commands.
 
 ## Message status

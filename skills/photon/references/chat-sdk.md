@@ -143,12 +143,16 @@ Call the adapter's `openDM`: Chat SDK's own `bot.openDM()` doesn't recognize Pho
 ### Feature support
 
 Text and Markdown (raw HTML dropped), file uploads (text and each file as separate messages), inbound
-attachments with `fetchData()`, streaming collected into one message, `deleteMessage` (calls the API's
-`deleteMessage`), sending reactions, `onReaction` (including removals), `onMessageUpdated` and
-`onMessageDeleted` (under the original Message ID), `fetchMessages`, `fetchThread`, `markAsRead` (marks the
-whole Space read). `editMessage` and `removeReaction` aren't supported yet and throw `NotImplementedError`; to
-edit, call the API's `updateMessage`. Subscribe the webhook destination to `message.updated` and
-`message.deleted` as well as `message.received`, or edits and deletions are missed. Support depends on the
+attachments with `fetchData()`, streaming collected into one message, sending reactions, `onReaction`,
+`fetchMessages`, `fetchThread`, `markAsRead` (marks the whole Space read). `editMessage` and `removeReaction`
+throw `NotImplementedError`; to edit, call the API's `updateMessage`.
+
+Edits and deletions need adapter 0.5.0 or later. From 0.5.0, `deleteMessage` calls the API's
+`deleteMessage`, and `onMessageUpdated`, `onMessageDeleted` and reaction removals come from
+`message.updated` and `message.deleted` under the original Message ID: subscribe the webhook destination to
+both as well as `message.received`, or these changes are missed. Older adapters (0.3.x, 0.4.x) send
+`deleteMessage` as `message.delete` content through `sendMessage` instead, and don't route edits or
+deletions: upgrade, or call the API's `deleteMessage` yourself. Support depends on the
 channel; an unsupported operation raises Chat SDK's `NotImplementedError`.
 
 ### Migrating from the 1.0 iMessage adapter
